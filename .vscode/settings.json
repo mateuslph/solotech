@@ -1,0 +1,6 @@
+{
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "editor.formatOnSave": true,
+  "files.encoding": "utf8",
+  "typescript.tsdk": "solotech-frontend/node_modules/typescript/lib"
+}
