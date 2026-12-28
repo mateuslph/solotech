@@ -30,11 +30,10 @@ public class CultureController {
 
     @GetMapping
     public ResponseEntity<List<CultureResponse>> listar(
-            @RequestParam(required = false) String grupo) {
+            @RequestParam(required = false) String grupo,
+            @RequestParam(defaultValue = "false") boolean incluirInativas) {
 
-        List<Culture> culturas = (grupo != null && !grupo.isBlank())
-                ? service.listarAtivasPorGrupo(grupo.trim())
-                : service.listarAtivas();
+        List<Culture> culturas = service.listar(grupo, incluirInativas);
 
         List<CultureResponse> response = culturas.stream()
                 .map(CultureResponse::fromEntity)

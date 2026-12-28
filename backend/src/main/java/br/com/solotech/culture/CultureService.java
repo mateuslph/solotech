@@ -22,7 +22,23 @@ public class CultureService {
 
     @Transactional(readOnly = true)
     public List<Culture> listarAtivasPorGrupo(String grupoCultura) {
-        return repository.findAllByGrupoCulturaIgnoreCaseAndAtivaTrueOrderByNomeAsc(grupoCultura);
+        return repository.findAllByGrupoCulturaIgnoreCaseAndAtivaTrueOrderByNomeAsc(grupoCultura.trim());
+    }
+
+    @Transactional(readOnly = true)
+    public List<Culture> listar(String grupoCultura, boolean incluirInativas) {
+        boolean temGrupo = grupoCultura != null && !grupoCultura.isBlank();
+        String grupo = temGrupo ? grupoCultura.trim() : null;
+
+        if (incluirInativas) {
+            return temGrupo
+                    ? repository.findAllByGrupoCulturaIgnoreCaseOrderByNomeAsc(grupo)
+                    : repository.findAllByOrderByNomeAsc();
+        }
+
+        return temGrupo
+                ? repository.findAllByGrupoCulturaIgnoreCaseAndAtivaTrueOrderByNomeAsc(grupo)
+                : repository.findAllByAtivaTrueOrderByNomeAsc();
     }
 
     @Transactional(readOnly = true)
@@ -41,10 +57,10 @@ public class CultureService {
 
         Culture novaCultura = new Culture(
                 nomeNormalizado,
-                grupoCultura,
+                normalizarOpcional(grupoCultura),
                 true,
                 validadaNoManual,
-                referenciaManual
+                normalizarOpcional(referenciaManual)
         );
 
         return repository.save(novaCultura);
@@ -61,9 +77,9 @@ public class CultureService {
         }
 
         culturaExistente.setNome(nomeNormalizado);
-        culturaExistente.setGrupoCultura(grupoCultura);
+        culturaExistente.setGrupoCultura(normalizarOpcional(grupoCultura));
         culturaExistente.setValidadaNoManual(validadaNoManual);
-        culturaExistente.setReferenciaManual(referenciaManual);
+        culturaExistente.setReferenciaManual(normalizarOpcional(referenciaManual));
 
         return repository.save(culturaExistente);
     }
@@ -87,5 +103,9 @@ public class CultureService {
             throw new IllegalArgumentException("O nome da cultura é obrigatório.");
         }
         return nome.trim();
+    }
+
+    private String normalizarOpcional(String valor) {
+        return (valor == null || valor.isBlank()) ? null : valor.trim();
     }
 }
