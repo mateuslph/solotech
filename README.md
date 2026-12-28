@@ -26,39 +26,91 @@ O fluxo principal parte do cadastro de uma cultura e de uma análise de solo. Co
 
 O fluxo principal do sistema segue a sequência abaixo, do cadastro da cultura até a impressão do relatório agronômico:
 
+## 🔎 Como funciona o SoloTech?
+
+O SoloTech permite cadastrar culturas agrícolas, registrar análises de solo e gerar interpretações agronômicas.
+
+### 🌱 Fluxo de funcionamento
+
 ```mermaid
 flowchart TD
-    A["Cadastrar cultura"] --> B["Registrar análise de solo"]
-    B --> C["Informar resultados do laboratório"]
-    C --> D["Solicitar interpretação"]
-    D --> E["Classificar indicadores e calcular calagem e NPK"]
-    E --> F["Converter nutrientes em fertilizantes"]
-    F --> G["Visualizar e imprimir relatório"]
+    A["1. Cadastrar cultura"]
+    B["2. Registrar análise de solo"]
+    C["3. Informar resultados do laboratório"]
+    D["4. Solicitar interpretação"]
+    E["5. Calcular calagem e NPK"]
+    F["6. Converter nutrientes em fertilizantes"]
+    G["7. Visualizar e imprimir relatório"]
 
-**Exemplo de uso:** um usuário cadastra uma cultura, registra os resultados laboratoriais de um talhão e consulta a interpretação para visualizar indicadores do solo e quantidades calculadas de insumos.
+    A --> B
+    B --> C
+    C --> D
+    D --> E
+    E --> F
+    F --> G
+```
+
+### 💡 Exemplo de uso
+
+Um usuário cadastra uma cultura agrícola, registra os resultados laboratoriais de um talhão e solicita a interpretação agronômica.
+
+O sistema apresenta:
+
+- 🧪 Classificação dos indicadores do solo.
+- 🌱 Recomendação de calagem.
+- 📊 Necessidades de N, P₂O₅ e K₂O.
+- 📦 Quantidades de fertilizantes comerciais.
+- 🖨️ Relatório preparado para impressão.
+
+---
 
 ## 🧰 Tecnologias utilizadas
 
+O SoloTech utiliza tecnologias modernas para oferecer uma aplicação organizada, escalável e de fácil manutenção.
+
 | Camada | Tecnologias | Responsabilidade |
-| --- | --- | --- |
-| **Front-end** | React, TypeScript, Vite, Tailwind CSS | Interface acessada pelo navegador. |
-| **Comunicação** | Axios | Requisições à API REST. |
-| **Interface** | Lucide React, Sonner | Ícones e notificações, incluindo ação de desfazer. |
-| **Back-end** | Java 25, Spring Boot | Regras de negócio e endpoints da API. |
-| **Persistência** | Spring Data JPA, PostgreSQL | Acesso e armazenamento dos dados. |
-| **Validação** | Bean Validation | Validação de dados recebidos. |
-| **Migrações** | Flyway | Versionamento das alterações no banco. |
-| **Desenvolvimento** | Maven, Docker Compose | Build e infraestrutura local. |
+| :--- | :--- | :--- |
+| 💻 **Front-end** | React, TypeScript, Vite, Tailwind CSS | Interface acessada pelo navegador. |
+| 🔗 **Comunicação** | Axios | Comunicação com a API REST. |
+| 🎨 **Interface** | Lucide React, Sonner | Ícones e notificações interativas. |
+| ☕ **Back-end** | Java 25, Spring Boot | Regras de negócio e endpoints da API. |
+| 🗄️ **Banco de dados** | PostgreSQL, Spring Data JPA | Armazenamento e gerenciamento dos dados. |
+| ✅ **Validação** | Bean Validation | Validação dos dados recebidos. |
+| 🔄 **Migrações** | Flyway | Versionamento da estrutura do banco. |
+| 🐳 **Desenvolvimento** | Maven, Docker Compose | Compilação e infraestrutura local. |
+
+---
 
 ### 🏗️ Arquitetura da aplicação
 
+O SoloTech utiliza uma arquitetura dividida em três componentes principais:
+
+1. **Front-end:** interface utilizada pelo usuário.
+2. **Back-end:** processamento das requisições e regras de negócio.
+3. **Banco de dados:** armazenamento das informações.
+
 ```mermaid
 flowchart LR
-    U[👤 Usuário] --> F[💻 Front-end<br/>React + TypeScript]
-    F -->|HTTP / API v1| B[☕ Back-end<br/>Spring Boot]
-    B -->|JPA| P[(🐘 PostgreSQL)]
-    M[🗂️ Flyway] -->|Migrações| P
+    A["Usuario"]
+    B["Frontend - React"]
+    C["Backend - Spring Boot"]
+    D["Banco de dados - PostgreSQL"]
+
+    A --> B
+    B -->|API REST| C
+    C -->|JPA| D
+    D -->|Dados| C
+    C -->|Resposta| B
 ```
+
+### 🔄 Como os componentes se comunicam?
+
+1. 👤 O usuário acessa a interface React.
+2. 💻 O front-end envia uma requisição HTTP.
+3. ☕ O Spring Boot recebe e processa a solicitação.
+4. 🗄️ O PostgreSQL armazena ou fornece os dados.
+5. ✅ O back-end retorna a resposta ao front-end.
+6. 📊 A interface apresenta as informações ao usuário.
 
 > ℹ️ **Monorepo** significa que o código do front-end e do back-end fica no mesmo repositório, em pastas separadas.
 
