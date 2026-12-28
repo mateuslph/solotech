@@ -218,6 +218,36 @@ O cálculo da ureia pode, opcionalmente, **descontar o nitrogênio fornecido pel
 
 A interpretação pode ser aberta em um **modal** (janela sobre a tela principal), preparado para impressão ou para uso da opção **Salvar como PDF** do navegador.
 
+
+---
+
+## 🔌 Endpoints da API REST
+
+URL base em desenvolvimento: `http://localhost:8080/api/v1`
+
+### Culturas (`/culturas`)
+
+| Método | Endpoint | Descrição | Query Params |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/culturas` | Lista culturas cadastradas (por padrão apenas ativas). | `grupo` *(opcional)*, `incluirInativas` *(opcional, padrão `false`)* |
+| `GET` | `/culturas/{id}` | Busca uma cultura pelo ID. | — |
+| `POST` | `/culturas` | Cadastra uma nova cultura. | — |
+| `PUT` | `/culturas/{id}` | Atualiza os dados de uma cultura existente. | — |
+| `DELETE` | `/culturas/{id}` | Inativa uma cultura (*soft delete*). | — |
+| `PATCH` | `/culturas/{id}/reativar` | Reativa uma cultura inativada. | — |
+
+### Análises de Solo e Interpretação (`/analises-solo`)
+
+| Método | Endpoint | Descrição | Query Params |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/analises-solo` | Lista análises de solo cadastradas. | `culturaId` *(opcional)* |
+| `GET` | `/analises-solo/{id}` | Busca uma análise de solo pelo ID. | — |
+| `POST` | `/analises-solo` | Registra uma nova análise de solo vinculada a uma cultura ativa. | — |
+| `PUT` | `/analises-solo/{id}` | Atualiza os dados de uma análise de solo. | — |
+| `DELETE` | `/analises-solo/{id}` | Exclui permanentemente uma análise de solo. | — |
+| `GET` | `/analises-solo/{id}/interpretacao` | Retorna classificações, SB, CTC efetiva, calagem (SMP/PRNT), recomendação de NPK e conversão em fertilizantes comerciais. | `prnt` *(opcional, padrão `80`)* |
+
+
 ## 🚀 Como executar localmente
 
 ### ✅ Pré-requisitos
