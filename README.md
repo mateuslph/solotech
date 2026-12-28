@@ -1,125 +1,292 @@
-# SoloTech
+# 🌱 SoloTech
 
-Sistema web de análise e interpretação de solos para RS/SC. Este repositório contém a fundação técnica da V1; **não contém recomendações agronômicas implementadas**. As tabelas e regras do Manual RS/SC 2016 deverão ser transcritas, referenciadas e validadas antes de liberar cálculos.
+**Gestão agrícola, análises de solo e interpretação agronômica em um só lugar.**
 
-## Arquitetura
+O **SoloTech** é uma aplicação web para organizar culturas agrícolas, registrar resultados de análises de solo e apresentar recomendações de calagem e adubação. O projeto utiliza como referência o **Manual de Calagem e Adubação para os Estados do Rio Grande do Sul e de Santa Catarina (CQFS-RS/SC, 2016)**, com dados de fósforo e potássio pelo método **Mehlich-1**.
 
-- `solotech-backend/`: Java 25, Spring Boot 4.2.0, Maven, Spring Data JPA, PostgreSQL e Flyway.
-- `solotech-frontend/`: Next.js App Router, React, TypeScript e Material UI.
-- `compose.yaml`: PostgreSQL local na porta 5433 do Windows, mapeada para 5432 no container.
+> 💡 **Novo por aqui?** Comece pela seção [Como funciona](#-como-funciona), conheça as [funcionalidades](#-funcionalidades) e depois siga o [guia de instalação](#-como-executar-localmente).
 
-## Pré-requisitos
+## 📌 Visão geral
 
-- JDK 25 (confirme com `java -version`)
-- Node.js >= 20.9 (recomendado: versão LTS atual)
-- npm
-- Docker Desktop com mecanismo Linux/WSL2 ativo
-- IntelliJ IDEA e Visual Studio Code
+| Área | O que você pode fazer |
+| --- | --- |
+| 🌾 Culturas | Cadastrar, pesquisar, editar, inativar e reativar culturas. |
+| 🧪 Análises de solo | Registrar amostras, propriedades, talhões e resultados laboratoriais. |
+| 📊 Interpretação | Consultar classificações de indicadores do solo e cálculos agronômicos. |
+| 🧮 Fertilizantes | Visualizar a conversão das necessidades de nutrientes em produtos comerciais. |
+| 🖨️ Relatórios | Abrir uma visualização preparada para impressão ou salvamento em PDF pelo navegador. |
 
-## 1. Configurar variáveis
+## 🔎 Como funciona
 
-Na raiz, copie `.env.example` para `.env` e ajuste as credenciais. Não versione `.env`.
+O fluxo principal parte do cadastro de uma cultura e de uma análise de solo. Com os dados registrados, a API calcula os indicadores e disponibiliza a interpretação para a interface web.
 
-PowerShell:
-```powershell
-Copy-Item .env.example .env
+---
+
+## 🔄 Fluxo de Uso
+
+O fluxo principal do sistema segue a sequência abaixo, do cadastro da cultura até a impressão do relatório agronômico:
+
+```mermaid
+flowchart TD
+    A["Cadastrar cultura"] --> B["Registrar análise de solo"]
+    B --> C["Informar resultados do laboratório"]
+    C --> D["Solicitar interpretação"]
+    D --> E["Classificar indicadores e calcular calagem e NPK"]
+    E --> F["Converter nutrientes em fertilizantes"]
+    F --> G["Visualizar e imprimir relatório"]
+
+**Exemplo de uso:** um usuário cadastra uma cultura, registra os resultados laboratoriais de um talhão e consulta a interpretação para visualizar indicadores do solo e quantidades calculadas de insumos.
+
+## 🧰 Tecnologias utilizadas
+
+| Camada | Tecnologias | Responsabilidade |
+| --- | --- | --- |
+| **Front-end** | React, TypeScript, Vite, Tailwind CSS | Interface acessada pelo navegador. |
+| **Comunicação** | Axios | Requisições à API REST. |
+| **Interface** | Lucide React, Sonner | Ícones e notificações, incluindo ação de desfazer. |
+| **Back-end** | Java 25, Spring Boot | Regras de negócio e endpoints da API. |
+| **Persistência** | Spring Data JPA, PostgreSQL | Acesso e armazenamento dos dados. |
+| **Validação** | Bean Validation | Validação de dados recebidos. |
+| **Migrações** | Flyway | Versionamento das alterações no banco. |
+| **Desenvolvimento** | Maven, Docker Compose | Build e infraestrutura local. |
+
+### 🏗️ Arquitetura da aplicação
+
+```mermaid
+flowchart LR
+    U[👤 Usuário] --> F[💻 Front-end<br/>React + TypeScript]
+    F -->|HTTP / API v1| B[☕ Back-end<br/>Spring Boot]
+    B -->|JPA| P[(🐘 PostgreSQL)]
+    M[🗂️ Flyway] -->|Migrações| P
 ```
 
-## 2. Subir PostgreSQL
+> ℹ️ **Monorepo** significa que o código do front-end e do back-end fica no mesmo repositório, em pastas separadas.
 
-Na raiz:
-```powershell
+## 📁 Estrutura do projeto
+
+```text
+solotech/
+├── backend/                  # API REST e regras de negócio
+│   ├── src/                  # Código-fonte Java e recursos
+│   ├── pom.xml               # Configuração do Maven
+│   └── docker-compose.yml    # Serviços locais, como PostgreSQL
+├── frontend/                 # Aplicação web
+│   ├── public/               # Arquivos públicos
+│   ├── src/
+│   │   ├── lib/
+│   │   │   └── api.ts        # Configuração de comunicação com a API
+│   │   ├── shared/           # Componentes e recursos compartilhados
+│   │   └── features/
+│   │       ├── cultures/     # Gestão de culturas
+│   │       └── soil-analysis/ # Análises e interpretação do solo
+│   ├── index.html
+│   └── package.json
+├── .gitignore
+└── README.md
+```
+
+## ✨ Funcionalidades
+
+### 1. 🌾 Gestão de culturas
+
+**API:** ` /api/v1/culturas `
+
+- Criar, editar, listar e pesquisar culturas por grupo.
+- Filtrar por **Todas**, **Validadas no manual** e **Pendentes**.
+- Inativar registros sem apagá-los definitivamente (*soft delete*).
+- Exibir culturas inativas, reativá-las e usar **Desfazer** na notificação.
+- Acompanhar indicadores de culturas ativas, validadas e grupos cadastrados.
+
+> 💡 **O que é soft delete?** É a inativação lógica de um registro. Em vez de removê-lo permanentemente, o sistema mantém seus dados e permite reativá-lo.
+
+### 2. 🧪 Cadastro de análises de solo
+
+**API:** `/api/v1/analises-solo`
+
+O cadastro reúne dados da amostra e resultados do laboratório.
+
+| Categoria | Informações registradas |
+| --- | --- |
+| 📍 Identificação | Produtor, propriedade, talhão, data de coleta e laboratório. |
+| 🧫 Acidez | pH em água e índice SMP. |
+| 🌱 Características do solo | Matéria orgânica (M.O.) e teor de argila. |
+| 🧪 Nutrientes e elementos | Fósforo (P), potássio (K), cálcio (Ca), magnésio (Mg) e alumínio (Al). |
+| 🌾 Vínculo agrícola | Cultura ativa associada à análise. |
+
+A listagem também permite **filtrar análises por cultura**.
+
+### 3. 📊 Interpretação agronômica
+
+**Endpoint:**
+
+```http
+GET /api/v1/analises-solo/{id}/interpretacao?prnt=80
+```
+
+- `{id}`: identificador da análise cadastrada.
+- `prnt=80`: exemplo de **Poder Relativo de Neutralização Total (PRNT)** de 80% do corretivo.
+
+A interpretação contempla:
+
+1. **Classificação:** argila, matéria orgânica, fósforo (P) e potássio (K).
+2. **Indicadores químicos:** soma de bases (SB) e capacidade de troca de cátions efetiva (CTC efetiva).
+3. **Calagem:** cálculo pelo método SMP, com referência de pH 6,0 e ajuste conforme o PRNT informado.
+4. **Adubação:** recomendação de N, P₂O₅ e K₂O em kg/ha.
+5. **Conversão:** estimativa das quantidades de fertilizantes comerciais.
+
+```mermaid
+flowchart TD
+    A[📋 Dados da análise] --> B[📊 Classificação dos indicadores]
+    A --> C[🧮 SB e CTC efetiva]
+    A --> D[🪨 Calagem por SMP e PRNT]
+    A --> E[🌱 Recomendação de N, P₂O₅ e K₂O]
+    E --> F[📦 Fertilizantes comerciais]
+    B --> G[🖨️ Visualização do resultado]
+    C --> G
+    D --> G
+    F --> G
+```
+
+### 4. 📦 Conversão em fertilizantes comerciais
+
+| Fertilizante | Composição considerada | Nutriente principal |
+| --- | --- | --- |
+| **Ureia** | 45% de N | Nitrogênio |
+| **MAP** | 11-52-00 | Nitrogênio e fósforo (P₂O₅) |
+| **Superfosfato simples (SFS)** | 18% de P₂O₅ | Fósforo |
+| **Cloreto de potássio (KCl)** | 60% de K₂O | Potássio |
+
+O cálculo da ureia pode, opcionalmente, **descontar o nitrogênio fornecido pelo MAP**, evitando contabilizar esse aporte duas vezes.
+
+**Como entender os números?** Na formulação `11-52-00`, os valores indicam, respectivamente, as porcentagens de **N**, **P₂O₅** e **K₂O**.
+
+> 📏 **Unidade de leitura:** `kg/ha` significa quilogramas por hectare. As quantidades apresentadas dependem dos dados da análise e das regras agronômicas aplicadas.
+
+### 5. 🖨️ Visualização e impressão
+
+A interpretação pode ser aberta em um **modal** (janela sobre a tela principal), preparado para impressão ou para uso da opção **Salvar como PDF** do navegador.
+
+## 🚀 Como executar localmente
+
+### ✅ Pré-requisitos
+
+Antes de começar, instale:
+
+- **Java 25** e **Maven** (ou utilize o Maven Wrapper, se presente).
+- **Node.js 20 ou superior** e **npm**.
+- **Docker Desktop** com Docker Compose disponível.
+- Um editor de código, como o VS Code (opcional).
+
+> 💡 **Dica para iniciantes:** execute os comandos em um terminal aberto na pasta do projeto. O banco, o back-end e o front-end são processos separados.
+
+### Passo 1. 🐘 Iniciar o banco de dados
+
+No terminal, entre na pasta do back-end:
+
+```bash
+cd backend
+```
+
+Inicie os serviços definidos no arquivo `docker-compose.yml`:
+
+```bash
 docker compose up -d
-docker compose ps
-docker compose logs -f postgres
 ```
 
-Conexão local:
-- Host: `localhost`
-- Porta: `5433`
-- Banco: `solotech`
-- Usuário/senha: valores definidos em `.env`
+O parâmetro `-d` inicia os contêineres em segundo plano.
 
-Para parar:
-```powershell
-docker compose down
-```
-Para apagar também os dados persistidos (ação destrutiva):
-```powershell
-docker compose down -v
+### Passo 2. ☕ Iniciar o back-end
+
+Ainda na pasta `backend/`, execute:
+
+**Linux/macOS (com Maven Wrapper):**
+
+```bash
+./mvnw spring-boot:run
 ```
 
-## 3. Executar backend
+**Windows (PowerShell, com Maven Wrapper):**
 
-Abra `solotech-backend` no IntelliJ como projeto Maven. Configure o Project SDK e o Maven Runner para JDK 25.
-
-PowerShell:
 ```powershell
-cd solotech-backend
 .\mvnw.cmd spring-boot:run
 ```
-Se o Maven Wrapper ainda não existir no projeto, gere-o uma vez com Maven instalado:
-```powershell
-mvn wrapper:wrapper
-```
-Alternativamente, crie o projeto pelo Spring Initializr e mantenha os arquivos-fonte deste repositório. A API ficará em `http://localhost:8080`.
 
-Teste:
-```powershell
-Invoke-RestMethod http://localhost:8080/api/v1/health
-Invoke-RestMethod http://localhost:8080/actuator/health
+**Alternativa com Maven instalado:**
+
+```bash
+mvn spring-boot:run
 ```
 
-## 4. Executar frontend
+A API está prevista para rodar em `http://localhost:8080`.
 
-Abra uma segunda janela do terminal:
-```powershell
-cd solotech-frontend
-Copy-Item .env.local.example .env.local
+> ⚠️ Se o banco ou a API não iniciar, confira as variáveis de conexão configuradas no back-end e os logs do terminal. O `docker-compose.yml` precisa estar configurado para o ambiente local.
+
+### Passo 3. 💻 Preparar o front-end
+
+Abra **outro terminal**, a partir da raiz do repositório:
+
+```bash
+cd frontend
 npm install
+```
+
+Crie o arquivo `frontend/.env` com o conteúdo:
+
+```dotenv
+VITE_API_URL=http://localhost:8080/api/v1
+```
+
+Essa variável informa ao front-end o endereço base da API.
+
+### Passo 4. ▶️ Abrir a aplicação
+
+No terminal do front-end, execute:
+
+```bash
 npm run dev
 ```
-Acesse `http://localhost:3000`.
 
-## IDEs
+Acesse **http://localhost:5173** no navegador (porta padrão do Vite, caso esteja disponível).
 
-### IntelliJ IDEA
-1. `File > Open` e selecione `solotech-backend`.
-2. Importe como Maven project.
-3. `File > Project Structure > Project SDK`: JDK 25.
-4. Em `Settings > Build Tools > Maven > Runner`, selecione JRE 25.
-5. Execute `SoloTechBackendApplication`.
+### ✅ Checklist rápido
 
-### VS Code
-Abra a pasta raiz `solotech`. Instale:
-- Extension Pack for Java (Microsoft)
-- Spring Boot Extension Pack (VMware)
-- Extension Pack for Java Test Runner (opcional)
-- ESLint (Microsoft)
-- Prettier (opcional)
-- Docker (Microsoft)
+- [ ] PostgreSQL iniciado pelo Docker Compose.
+- [ ] Back-end iniciado sem erros.
+- [ ] Arquivo `frontend/.env` criado com a URL da API.
+- [ ] Dependências do front-end instaladas.
+- [ ] `npm run dev` em execução.
+- [ ] Página aberta no endereço informado pelo Vite.
 
-Use dois terminais integrados, um para backend e outro para frontend.
+## 🧭 Referência rápida da API
 
-## Endpoints iniciais
+| Recurso | Caminho | Finalidade |
+| --- | --- | --- |
+| 🌾 Culturas | `/api/v1/culturas` | Gestão de culturas agrícolas. |
+| 🧪 Análises | `/api/v1/analises-solo` | Gestão de análises de solo. |
+| 📊 Interpretação | `/api/v1/analises-solo/{id}/interpretacao?prnt=80` | Consultar a interpretação de uma análise. |
 
-- `GET /api/v1/health`: verificação simples da API.
-- `GET /api/v1/culturas`: lista culturas cadastradas e validadas no banco (inicialmente vazia).
-- `GET /actuator/health`: saúde da aplicação e dependências.
+> ℹ️ Esta tabela apresenta os caminhos informados para o projeto, não uma documentação completa de todos os métodos HTTP e formatos de resposta.
 
-## Decisões importantes
+## 📚 Glossário para iniciantes
 
-1. A lista completa de culturas não é inventada nem preenchida com dados genéricos. Será cadastrada após conferir o escopo e as tabelas do manual.
-2. Nenhum cálculo de calagem/adubação está ativo nesta fundação.
-3. Não usar valores de exemplo para emitir laudo real.
-4. A tabela `manual_referencia` registra a edição e a fonte; as futuras regras terão versão, página/tabela e status de validação.
-5. A autenticação Google será implementada antes de disponibilizar dados de usuários. Nesta fundação, a API é de desenvolvimento e não deve ser publicada na internet.
-6. O frontend ainda não implementa login, cadastro de análises, impressão ou recomendações.
+| Termo | Significado |
+| --- | --- |
+| **API REST** | Interface que permite ao front-end solicitar ou enviar dados ao back-end. |
+| **Front-end** | Parte visual do sistema, utilizada no navegador. |
+| **Back-end** | Parte que processa solicitações, executa regras e acessa o banco. |
+| **CRUD** | Criar, consultar, atualizar e excluir registros. |
+| **Migração** | Alteração versionada na estrutura do banco de dados. |
+| **SMP** | Índice utilizado no método de estimativa da necessidade de calagem. |
+| **PRNT** | Indicador do poder de neutralização e da reatividade de um corretivo. |
+| **NPK** | Nitrogênio (N), fósforo (P) e potássio (K), expressos nas recomendações conforme as unidades indicadas. |
+| **Mehlich-1** | Método de extração usado em análises químicas de solo. |
 
-## Próximos marcos
+## ⚠️ Nota técnica importante
 
-1. Confirmar conexão frontend/backend/PostgreSQL.
-2. Cadastrar e validar culturas e grupos conforme o manual.
-3. Modelar análise laboratorial e unidades.
-4. Implementar regras com testes de referência e revisão agronômica.
-5. Só então liberar interpretação e geração de laudos.
+Os cálculos de calagem e recomendação de nutrientes têm **caráter de referência técnica** e são baseados nos parâmetros do **Manual CQFS-RS/SC (2016)**.
+
+**A recomendação final para aplicação em campo deve ser validada por profissional habilitado**, considerando as condições locais, o histórico da área e as características da cultura.
+
+---
+
+**🌱 SoloTech** · Tecnologia para organizar informações do solo e apoiar decisões agronômicas.
