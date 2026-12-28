@@ -1,5 +1,6 @@
 package br.com.solotech.interpretation;
 
+import br.com.solotech.dto.CommercialFertilizersResponse;
 import br.com.solotech.soilanalysis.SoilAnalysis;
 import br.com.solotech.soilanalysis.SoilAnalysisService;
 import java.math.BigDecimal;
@@ -55,6 +56,19 @@ public class AgronomicInterpretationService {
         BigDecimal recP2O5 = recomendarP2O5(nomeCultura, classeP);
         BigDecimal recK2O = recomendarK2O(nomeCultura, classeK);
 
+        // 5. Conversão em fertilizantes comerciais (kg/ha)
+        CommercialFertilizersResponse fertilizantesComerciais =
+                SoilInterpretationResponse.calcularFertilizantesComerciais(recN, recP2O5, recK2O);
+
+        if (fertilizantesComerciais.mapKgHa().compareTo(BigDecimal.ZERO) > 0
+                && recN.compareTo(BigDecimal.ZERO) > 0) {
+            notas.add("Se optar por MAP (11-52-00), ele fornece "
+                    + fertilizantesComerciais.nFornecidoPeloMap()
+                    + " kg/ha de N; a dose ajustada de Ureia cai para "
+                    + fertilizantesComerciais.ureiaDescontandoMap()
+                    + " kg/ha.");
+        }
+
         if (a.getPhAgua().compareTo(new BigDecimal("5.5")) < 0) {
             notas.add("pH em água abaixo de 5,5: priorizar a correção da acidez antes do plantio.");
         }
@@ -75,6 +89,7 @@ public class AgronomicInterpretationService {
                 recN,
                 recP2O5,
                 recK2O,
+                fertilizantesComerciais,
                 notas
         );
     }
