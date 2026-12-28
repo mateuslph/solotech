@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,9 +18,16 @@ public class AgronomicInterpretationService {
     private static final BigDecimal CEM = new BigDecimal("100");
 
     private final SoilAnalysisService soilAnalysisService;
+    private final TechnicalManualRepository manualRepository;
+    private final FertilizationRuleRepository ruleRepository;
 
-    public AgronomicInterpretationService(SoilAnalysisService soilAnalysisService) {
+    public AgronomicInterpretationService(
+            SoilAnalysisService soilAnalysisService,
+            TechnicalManualRepository manualRepository,
+            FertilizationRuleRepository ruleRepository) {
         this.soilAnalysisService = soilAnalysisService;
+        this.manualRepository = manualRepository;
+        this.ruleRepository = ruleRepository;
     }
 
     @Transactional(readOnly = true)
@@ -29,10 +37,17 @@ public class AgronomicInterpretationService {
                 ? prntInformado
                 : new BigDecimal("80");
 
-        List<String> notas = new ArrayList<>();
-        notas.add("Interpretação baseada em parâmetros de referência do Manual CQFS-RS/SC 2016 (Mehlich-1).");
+        // 0. Busca o manual técnico vigente (ex.: CQFS-RS/SC 2016)
+        Optional<TechnicalManual> manualOpt = manualRepository.findFirstByAtivoTrueOrderByAnoDesc();
+        Long manualId = manualOpt.map(TechnicalManual::getId).orElse(null);
+        String nomeManual = manualOpt.map(TechnicalManual::getNome)
+                .orElse("CQFS-RS/SC 2016");
 
-        // 1. Classificações de solo
+        List<String> notas = new ArrayList<>();
+        notas.add("Interpretação baseada no Manual " + nomeManual
+                + " — método Mehlich-1 (normas ROLAS/RS).");
+
+        // 1. Classificações de solo (Mehlich-1)
         String classeArgila = classificarArgila(a.getArgila());
         String classeMo = classificarMateriaOrganica(a.getMateriaOrganica());
         String classeP = classificarFosforo(a.getFosforoP(), a.getArgila());
@@ -50,11 +65,21 @@ public class AgronomicInterpretationService {
         BigDecimal calcarioPrnt = calcarioPrnt100.multiply(CEM)
                 .divide(prnt, 2, RoundingMode.HALF_UP);
 
-        // 4. Recomendação de N, P2O5 e K2O por cultura (valores base editáveis)
+        // 4. Recomendação de N, P2O5 e K2O lendo do banco (com fallback)
+        Long culturaId = a.getCultura().getId();
         String nomeCultura = a.getCultura().getNome();
-        BigDecimal recN = recomendarN(nomeCultura, classeMo);
-        BigDecimal recP2O5 = recomendarP2O5(nomeCultura, classeP);
-        BigDecimal recK2O = recomendarK2O(nomeCultura, classeK);
+
+        BigDecimal recN = buscarDoseOuFallback(
+                manualId, culturaId, "N", classeMo,
+                recomendarNFallback(nomeCultura, classeMo), notas, nomeCultura);
+
+        BigDecimal recP2O5 = buscarDoseOuFallback(
+                manualId, culturaId, "P2O5", classeP,
+                recomendarP2O5Fallback(classeP), notas, nomeCultura);
+
+        BigDecimal recK2O = buscarDoseOuFallback(
+                manualId, culturaId, "K2O", classeK,
+                recomendarK2OFallback(classeK), notas, nomeCultura);
 
         // 5. Conversão em fertilizantes comerciais (kg/ha)
         CommercialFertilizersResponse fertilizantesComerciais =
@@ -94,6 +119,30 @@ public class AgronomicInterpretationService {
         );
     }
 
+    private BigDecimal buscarDoseOuFallback(
+            Long manualId,
+            Long culturaId,
+            String nutriente,
+            String classeSolo,
+            BigDecimal fallback,
+            List<String> notas,
+            String nomeCultura) {
+
+        if (manualId != null) {
+            Optional<FertilizationRule> regra = ruleRepository
+                    .findByManualIdAndCulturaIdAndNutrienteAndClasseSolo(
+                            manualId, culturaId, nutriente, classeSolo);
+            if (regra.isPresent()) {
+                return regra.get().getDoseKgHa();
+            }
+        }
+
+        notas.add("Aviso: regra de " + nutriente + " (classe " + classeSolo
+                + ") não encontrada para \"" + nomeCultura
+                + "\" no banco; aplicada dose de referência padrão.");
+        return fallback;
+    }
+
     private String classificarArgila(BigDecimal argila) {
         double v = argila.doubleValue();
         if (v > 60) return "Classe 1 (> 60%)";
@@ -131,7 +180,6 @@ public class AgronomicInterpretationService {
         return "Muito Alto";
     }
 
-    // Tabela de referência SMP -> t/ha de calcário PRNT 100% para atingir pH 6,0
     private BigDecimal calcularCalcarioSmpPh60(BigDecimal phAgua, BigDecimal smp, List<String> notas) {
         if (phAgua.compareTo(new BigDecimal("6.0")) >= 0) {
             notas.add("pH em água já está adequado (≥ 6,0): não há necessidade de calagem.");
@@ -153,10 +201,11 @@ public class AgronomicInterpretationService {
         return BigDecimal.valueOf(dose).setScale(2, RoundingMode.HALF_UP);
     }
 
-    private BigDecimal recomendarN(String cultura, String classeMo) {
+    // Fallbacks caso a cultura ainda não tenha regras cadastradas em regras_adubacao
+    private BigDecimal recomendarNFallback(String cultura, String classeMo) {
         String c = cultura.toLowerCase();
         if (c.contains("soja") || c.contains("feijão") || c.contains("feijao")) {
-            return BigDecimal.ZERO; // Fixação biológica de nitrogênio
+            return BigDecimal.ZERO;
         }
         return switch (classeMo) {
             case "Baixo" -> new BigDecimal("120");
@@ -165,7 +214,7 @@ public class AgronomicInterpretationService {
         };
     }
 
-    private BigDecimal recomendarP2O5(String cultura, String classeP) {
+    private BigDecimal recomendarP2O5Fallback(String classeP) {
         return switch (classeP) {
             case "Muito Baixo" -> new BigDecimal("140");
             case "Baixo" -> new BigDecimal("100");
@@ -175,7 +224,7 @@ public class AgronomicInterpretationService {
         };
     }
 
-    private BigDecimal recomendarK2O(String cultura, String classeK) {
+    private BigDecimal recomendarK2OFallback(String classeK) {
         return switch (classeK) {
             case "Muito Baixo" -> new BigDecimal("120");
             case "Baixo" -> new BigDecimal("90");
