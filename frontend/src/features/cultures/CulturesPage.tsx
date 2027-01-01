@@ -13,6 +13,7 @@ export function CulturesPage() {
     kpis,
     grupoFiltro,
     setGrupoFiltro,
+    buscarPorGrupo,
     statusFiltro,
     setStatusFiltro,
     incluirInativas,
@@ -23,7 +24,6 @@ export function CulturesPage() {
     erroGeral,
     errosCampo,
     limparErros,
-    carregarCulturas,
     salvarCultura,
     inativarCultura,
     reativarCultura,
@@ -99,7 +99,7 @@ export function CulturesPage() {
         onStatusChange={setStatusFiltro}
         grupoFiltro={grupoFiltro}
         onGrupoChange={setGrupoFiltro}
-        onBuscarGrupo={(grupo) => carregarCulturas(grupo ?? grupoFiltro)}
+        onBuscarGrupo={buscarPorGrupo}
         incluirInativas={incluirInativas}
         onToggleInativas={setIncluirInativas}
         onEditar={handleEditar}

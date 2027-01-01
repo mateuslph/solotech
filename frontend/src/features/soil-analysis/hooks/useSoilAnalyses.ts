@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import axios from 'axios';
 import { toast } from 'sonner';
+import { parseApiError } from '../../../lib/apiError';
 import { soilAnalysisService } from '../services/soilAnalysisService';
-import type { ApiErrorResponse } from '../../../types/api';
 import type {
   SoilAnalysis,
   SoilAnalysisRequest,
@@ -20,7 +19,6 @@ export function useSoilAnalyses() {
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [errosCampo, setErrosCampo] = useState<Record<string, string>>({});
 
-  // Interpretação agronômica
   const [interpretacao, setInterpretacao] =
     useState<SoilInterpretationResponse | null>(null);
   const [interpretando, setInterpretando] = useState(false);
@@ -68,15 +66,10 @@ export function useSoilAnalyses() {
         await carregarAnalises(culturaFiltroId);
         return true;
       } catch (err) {
-        if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data) {
-          setErroGeral(err.response.data.message);
-          setErrosCampo(err.response.data.fieldErrors || {});
-          toast.error(err.response.data.message);
-        } else {
-          const msg = 'Erro inesperado ao salvar análise de solo.';
-          setErroGeral(msg);
-          toast.error(msg);
-        }
+        const parsed = parseApiError(err, 'Erro inesperado ao salvar análise de solo.');
+        setErroGeral(parsed.message);
+        setErrosCampo(parsed.fieldErrors);
+        toast.error(parsed.message);
         return false;
       } finally {
         setSalvando(false);
@@ -107,13 +100,14 @@ export function useSoilAnalyses() {
     async (analiseId: number, prnt = 80) => {
       setInterpretando(true);
       try {
-        const resultado = await soilAnalysisService.interpretar(
-          analiseId,
-          prnt
-        );
+        const resultado = await soilAnalysisService.interpretar(analiseId, prnt);
         setInterpretacao(resultado);
-      } catch {
-        toast.error('Não foi possível calcular a interpretação agronômica.');
+      } catch (err) {
+        const parsed = parseApiError(
+          err,
+          'Não foi possível calcular a interpretação agronômica.'
+        );
+        toast.error(parsed.message);
       } finally {
         setInterpretando(false);
       }

@@ -41,6 +41,15 @@ export interface SoilAnalysisRequest {
   aluminioAl: number;
 }
 
+export interface CommercialFertilizersResponse {
+  ureiaKgHa: number;
+  mapKgHa: number;
+  nFornecidoPeloMap: number;
+  ureiaDescontandoMap: number;
+  sfsKgHa: number;
+  kclKgHa: number;
+}
+
 export interface SoilInterpretationResponse {
   analiseId: number;
   culturaNome: string;
@@ -57,5 +66,6 @@ export interface SoilInterpretationResponse {
   recomendacaoN: number;
   recomendacaoP2O5: number;
   recomendacaoK2O: number;
+  fertilizantesComerciais: CommercialFertilizersResponse;
   observacoesTecnicas: string[];
 }

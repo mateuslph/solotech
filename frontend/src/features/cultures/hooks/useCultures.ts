@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import axios from 'axios';
 import { toast } from 'sonner';
+import { parseApiError } from '../../../lib/apiError';
 import { cultureService } from '../services/cultureService';
-import type { ApiErrorResponse } from '../../../types/api';
 import type { Culture, CultureRequest, StatusFiltro } from '../types/culture';
 
 export function useCultures() {
   const [culturas, setCulturas] = useState<Culture[]>([]);
   const [grupoFiltro, setGrupoFiltro] = useState('');
+  const [grupoAplicado, setGrupoAplicado] = useState('');
   const [statusFiltro, setStatusFiltro] = useState<StatusFiltro>('TODAS');
   const [incluirInativas, setIncluirInativas] = useState(false);
   const [carregando, setCarregando] = useState(false);
@@ -17,7 +17,7 @@ export function useCultures() {
   const [errosCampo, setErrosCampo] = useState<Record<string, string>>({});
 
   const carregarCulturas = useCallback(
-    async (grupo?: string, mostrarInativas = incluirInativas) => {
+    async (grupo = grupoAplicado, mostrarInativas = incluirInativas) => {
       setCarregando(true);
       setErroGeral(null);
       try {
@@ -31,12 +31,16 @@ export function useCultures() {
         setCarregando(false);
       }
     },
-    [incluirInativas]
+    [grupoAplicado, incluirInativas]
   );
 
   useEffect(() => {
-    carregarCulturas(grupoFiltro, incluirInativas);
-  }, [incluirInativas]); // eslint-disable-line react-hooks/exhaustive-deps
+    carregarCulturas(grupoAplicado, incluirInativas);
+  }, [carregarCulturas, grupoAplicado, incluirInativas]);
+
+  const buscarPorGrupo = useCallback((grupo: string) => {
+    setGrupoAplicado(grupo.trim());
+  }, []);
 
   const kpis = useMemo(() => {
     const ativas = culturas.filter((c) => c.ativa);
@@ -73,31 +77,26 @@ export function useCultures() {
           await cultureService.cadastrar(payload);
           toast.success(`Cultura "${payload.nome}" cadastrada com sucesso!`);
         }
-        await carregarCulturas(grupoFiltro, incluirInativas);
+        await carregarCulturas();
         return true;
       } catch (err) {
-        if (axios.isAxiosError<ApiErrorResponse>(err) && err.response?.data) {
-          setErroGeral(err.response.data.message);
-          setErrosCampo(err.response.data.fieldErrors || {});
-          toast.error(err.response.data.message);
-        } else {
-          const msg = 'Erro inesperado ao salvar cultura.';
-          setErroGeral(msg);
-          toast.error(msg);
-        }
+        const parsed = parseApiError(err, 'Erro inesperado ao salvar cultura.');
+        setErroGeral(parsed.message);
+        setErrosCampo(parsed.fieldErrors);
+        toast.error(parsed.message);
         return false;
       } finally {
         setSalvando(false);
       }
     },
-    [carregarCulturas, grupoFiltro, incluirInativas, limparErros]
+    [carregarCulturas, limparErros]
   );
 
   const reativarCultura = useCallback(
     async (cultura: Culture): Promise<boolean> => {
       try {
         await cultureService.reativar(cultura.id);
-        await carregarCulturas(grupoFiltro, incluirInativas);
+        await carregarCulturas();
         toast.success(`Cultura "${cultura.nome}" reativada!`);
         return true;
       } catch {
@@ -105,7 +104,7 @@ export function useCultures() {
         return false;
       }
     },
-    [carregarCulturas, grupoFiltro, incluirInativas]
+    [carregarCulturas]
   );
 
   const inativarCultura = useCallback(
@@ -114,7 +113,7 @@ export function useCultures() {
       setInativando(true);
       try {
         await cultureService.inativar(id);
-        await carregarCulturas(grupoFiltro, incluirInativas);
+        await carregarCulturas();
 
         toast.success(`Cultura "${nome}" inativada.`, {
           duration: 6000,
@@ -133,7 +132,7 @@ export function useCultures() {
         setInativando(false);
       }
     },
-    [carregarCulturas, grupoFiltro, incluirInativas, reativarCultura]
+    [carregarCulturas, reativarCultura]
   );
 
   return {
@@ -141,6 +140,7 @@ export function useCultures() {
     kpis,
     grupoFiltro,
     setGrupoFiltro,
+    buscarPorGrupo,
     statusFiltro,
     setStatusFiltro,
     incluirInativas,
@@ -151,7 +151,6 @@ export function useCultures() {
     erroGeral,
     errosCampo,
     limparErros,
-    carregarCulturas,
     salvarCultura,
     inativarCultura,
     reativarCultura,

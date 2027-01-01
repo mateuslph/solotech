@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FlaskConical, Plus, X } from 'lucide-react';
 import type { Culture } from '../../cultures/types/culture';
 import type { SoilAnalysis, SoilAnalysisRequest } from '../types/soilAnalysis';
@@ -33,6 +33,18 @@ const initialState = {
   magnesioMg: '',
   aluminioAl: '',
 };
+
+const labFields = [
+  { key: 'phAgua', label: 'pH em água', step: '0.01', min: '3.0', max: '10.0', ph: '5.40' },
+  { key: 'indiceSmp', label: 'Índice SMP', step: '0.01', min: '3.0', max: '9.0', ph: '5.80' },
+  { key: 'materiaOrganica', label: 'M.O. (%)', step: '0.01', min: '0', max: '100', ph: '2.80' },
+  { key: 'argila', label: 'Argila (%)', step: '0.1', min: '0', max: '100', ph: '45.0' },
+  { key: 'fosforoP', label: 'P (mg/dm³)', step: '0.01', min: '0', ph: '8.50' },
+  { key: 'potassioK', label: 'K (mg/dm³)', step: '0.01', min: '0', ph: '110.0' },
+  { key: 'calcioCa', label: 'Ca (cmolc/dm³)', step: '0.01', min: '0', ph: '4.20' },
+  { key: 'magnesioMg', label: 'Mg (cmolc/dm³)', step: '0.01', min: '0', ph: '1.80' },
+  { key: 'aluminioAl', label: 'Al (cmolc/dm³)', step: '0.01', min: '0', ph: '0.40' },
+] as const;
 
 export function SoilAnalysisForm({
   culturasAtivas,
@@ -69,7 +81,22 @@ export function SoilAnalysisForm({
     }
   }, [analiseEmEdicao]);
 
-  const toNum = (v: string) => (v === '' ? NaN : Number(v));
+  const opcoesCultura = useMemo(() => {
+    if (
+      analiseEmEdicao &&
+      !culturasAtivas.some((c) => c.id === analiseEmEdicao.culturaId)
+    ) {
+      return [
+        {
+          id: analiseEmEdicao.culturaId,
+          nome: `${analiseEmEdicao.culturaNome} (inativa)`,
+          grupoCultura: analiseEmEdicao.grupoCultura,
+        },
+        ...culturasAtivas,
+      ];
+    }
+    return culturasAtivas;
+  }, [analiseEmEdicao, culturasAtivas]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,15 +109,15 @@ export function SoilAnalysisForm({
       dataColeta: form.dataColeta || undefined,
       laboratorio: form.laboratorio.trim() || undefined,
       observacoes: form.observacoes.trim() || undefined,
-      phAgua: toNum(form.phAgua),
-      indiceSmp: toNum(form.indiceSmp),
-      materiaOrganica: toNum(form.materiaOrganica),
-      argila: toNum(form.argila),
-      fosforoP: toNum(form.fosforoP),
-      potassioK: toNum(form.potassioK),
-      calcioCa: toNum(form.calcioCa),
-      magnesioMg: toNum(form.magnesioMg),
-      aluminioAl: toNum(form.aluminioAl),
+      phAgua: Number(form.phAgua),
+      indiceSmp: Number(form.indiceSmp),
+      materiaOrganica: Number(form.materiaOrganica),
+      argila: Number(form.argila),
+      fosforoP: Number(form.fosforoP),
+      potassioK: Number(form.potassioK),
+      calcioCa: Number(form.calcioCa),
+      magnesioMg: Number(form.magnesioMg),
+      aluminioAl: Number(form.aluminioAl),
     };
 
     const ok = await onSubmit(payload, analiseEmEdicao?.id ?? null);
@@ -126,7 +153,6 @@ export function SoilAnalysisForm({
       </div>
 
       <form onSubmit={handleSubmit} className="p-6 space-y-6">
-        {/* Identificação */}
         <div>
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
             Identificação da Amostra
@@ -143,7 +169,7 @@ export function SoilAnalysisForm({
                 className={inputClass}
               >
                 <option value="">Selecione uma cultura...</option>
-                {culturasAtivas.map((c) => (
+                {opcoesCultura.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nome}
                     {c.grupoCultura ? ` (${c.grupoCultura})` : ''}
@@ -231,25 +257,12 @@ export function SoilAnalysisForm({
           </div>
         </div>
 
-        {/* Atributos químicos e físicos */}
         <div className="pt-4 border-t border-slate-100">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
             Resultados do Laudo
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            {(
-              [
-                { key: 'phAgua', label: 'pH em água', step: '0.01', ph: '5.40' },
-                { key: 'indiceSmp', label: 'Índice SMP', step: '0.01', ph: '5.80' },
-                { key: 'materiaOrganica', label: 'M.O. (%)', step: '0.01', ph: '2.80' },
-                { key: 'argila', label: 'Argila (%)', step: '0.1', ph: '45.0' },
-                { key: 'fosforoP', label: 'P (mg/dm³)', step: '0.01', ph: '8.50' },
-                { key: 'potassioK', label: 'K (mg/dm³)', step: '0.01', ph: '110.0' },
-                { key: 'calcioCa', label: 'Ca (cmolc/dm³)', step: '0.01', ph: '4.20' },
-                { key: 'magnesioMg', label: 'Mg (cmolc/dm³)', step: '0.01', ph: '1.80' },
-                { key: 'aluminioAl', label: 'Al (cmolc/dm³)', step: '0.01', ph: '0.40' },
-              ] as const
-            ).map(({ key, label, step, ph }) => (
+            {labFields.map(({ key, label, step, min, max, ph }) => (
               <div key={key}>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
                   {label} <span className="text-red-500">*</span>
@@ -257,6 +270,8 @@ export function SoilAnalysisForm({
                 <input
                   type="number"
                   step={step}
+                  min={min}
+                  max={max}
                   required
                   value={form[key]}
                   onChange={(e) => setForm({ ...form, [key]: e.target.value })}
@@ -271,7 +286,6 @@ export function SoilAnalysisForm({
           </div>
         </div>
 
-        {/* Observações */}
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">
             Observações

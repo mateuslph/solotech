@@ -11,9 +11,11 @@ export function App() {
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <Toaster position="top-right" richColors closeButton />
 
-      <Header activeTab={activeTab} onTabChange={setActiveTab} />
+      <div className="print:hidden">
+        <Header activeTab={activeTab} onTabChange={setActiveTab} />
+      </div>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-6xl mx-auto px-6 py-8 print:p-0 print:max-w-none">
         {activeTab === 'CULTURAS' ? <CulturesPage /> : <SoilAnalysesPage />}
       </main>
     </div>

@@ -28,7 +28,6 @@ export function SoilAnalysesPage() {
     fecharInterpretacao,
   } = useSoilAnalyses();
 
-  // Carrega sempre as culturas ativas para o <select> de vínculo e filtro
   const [culturasAtivas, setCulturasAtivas] = useState<Culture[]>([]);
   const [analiseEmEdicao, setAnaliseEmEdicao] = useState<SoilAnalysis | null>(null);
   const [analiseParaExcluir, setAnaliseParaExcluir] = useState<SoilAnalysis | null>(null);
@@ -57,16 +56,52 @@ export function SoilAnalysesPage() {
 
   return (
     <div className="space-y-6">
-      <ConfirmModal
-        open={analiseParaExcluir !== null}
-        title="Excluir análise de solo"
-        description={`Tem certeza que deseja excluir permanentemente a análise #${analiseParaExcluir?.id}?`}
-        confirmLabel="Sim, excluir"
-        loadingLabel="Excluindo..."
-        loading={excluindo}
-        onConfirm={handleConfirmarExclusao}
-        onCancel={() => setAnaliseParaExcluir(null)}
-      />
+      <div className="print:hidden space-y-6">
+        <ConfirmModal
+          open={analiseParaExcluir !== null}
+          title="Excluir análise de solo"
+          description={`Tem certeza que deseja excluir permanentemente a análise #${analiseParaExcluir?.id}?`}
+          confirmLabel="Sim, excluir"
+          loadingLabel="Excluindo..."
+          loading={excluindo}
+          onConfirm={handleConfirmarExclusao}
+          onCancel={() => setAnaliseParaExcluir(null)}
+        />
+
+        {erroGeral && (
+          <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
+            <AlertCircle size={18} className="shrink-0 text-red-600" />
+            <span>{erroGeral}</span>
+          </div>
+        )}
+
+        <SoilAnalysisForm
+          culturasAtivas={culturasAtivas}
+          analiseEmEdicao={analiseEmEdicao}
+          salvando={salvando}
+          errosCampo={errosCampo}
+          onSubmit={salvarAnalise}
+          onCancelEdit={() => {
+            setAnaliseEmEdicao(null);
+            limparErros();
+          }}
+        />
+
+        <SoilAnalysisTable
+          analises={analises}
+          culturas={culturasAtivas}
+          carregando={carregando}
+          culturaFiltroId={culturaFiltroId}
+          onCulturaFiltroChange={setCulturaFiltroId}
+          onInterpretar={handleAbrirInterpretacao}
+          onEditar={(a) => {
+            setAnaliseEmEdicao(a);
+            limparErros();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onExcluir={setAnaliseParaExcluir}
+        />
+      </div>
 
       <SoilInterpretationModal
         analise={analiseInterpretada}
@@ -77,40 +112,6 @@ export function SoilAnalysesPage() {
           setAnaliseInterpretada(null);
           fecharInterpretacao();
         }}
-      />
-
-      {erroGeral && (
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
-          <AlertCircle size={18} className="shrink-0 text-red-600" />
-          <span>{erroGeral}</span>
-        </div>
-      )}
-
-      <SoilAnalysisForm
-        culturasAtivas={culturasAtivas}
-        analiseEmEdicao={analiseEmEdicao}
-        salvando={salvando}
-        errosCampo={errosCampo}
-        onSubmit={salvarAnalise}
-        onCancelEdit={() => {
-          setAnaliseEmEdicao(null);
-          limparErros();
-        }}
-      />
-
-      <SoilAnalysisTable
-        analises={analises}
-        culturas={culturasAtivas}
-        carregando={carregando}
-        culturaFiltroId={culturaFiltroId}
-        onCulturaFiltroChange={setCulturaFiltroId}
-        onInterpretar={handleAbrirInterpretacao}
-        onEditar={(a) => {
-          setAnaliseEmEdicao(a);
-          limparErros();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onExcluir={setAnaliseParaExcluir}
       />
     </div>
   );

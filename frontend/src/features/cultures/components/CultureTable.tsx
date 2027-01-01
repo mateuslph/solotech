@@ -19,7 +19,7 @@ interface CultureTableProps {
   onStatusChange: (status: StatusFiltro) => void;
   grupoFiltro: string;
   onGrupoChange: (grupo: string) => void;
-  onBuscarGrupo: (grupo?: string) => void;
+  onBuscarGrupo: (grupo: string) => void;
   incluirInativas: boolean;
   onToggleInativas: (incluir: boolean) => void;
   onEditar: (cultura: Culture) => void;

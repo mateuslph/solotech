@@ -83,6 +83,7 @@ export function CultureForm({
             </label>
             <input
               type="text"
+              required
               maxLength={120}
               value={form.nome}
               onChange={(e) => setForm({ ...form, nome: e.target.value })}
