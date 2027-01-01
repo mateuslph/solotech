@@ -4,7 +4,8 @@ import br.com.solotech.culture.Culture;
 import br.com.solotech.culture.CultureService;
 import br.com.solotech.exception.BusinessException;
 import br.com.solotech.exception.ResourceNotFoundException;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,10 +21,9 @@ public class SoilAnalysisService {
     }
 
     @Transactional(readOnly = true)
-    public List<SoilAnalysis> listar(Long culturaId) {
-        return (culturaId != null)
-                ? repository.findAllByCulturaIdOrderByCreatedAtDesc(culturaId)
-                : repository.findAllByOrderByCreatedAtDesc();
+    public Page<SoilAnalysis> listar(Long culturaId, String busca, Pageable pageable) {
+        String termoNormalizado = normalizarOpcional(busca);
+        return repository.buscarComFiltros(culturaId, termoNormalizado, pageable);
     }
 
     @Transactional(readOnly = true)

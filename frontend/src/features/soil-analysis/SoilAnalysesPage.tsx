@@ -14,6 +14,15 @@ export function SoilAnalysesPage() {
     analises,
     culturaFiltroId,
     setCulturaFiltroId,
+    termoBusca,
+    setTermoBusca,
+    buscaAplicada,
+    pagina,
+    setPagina,
+    tamanhoPagina,
+    setTamanhoPagina,
+    totalElementos,
+    totalPaginas,
     carregando,
     salvando,
     excluindo,
@@ -93,6 +102,15 @@ export function SoilAnalysesPage() {
           carregando={carregando}
           culturaFiltroId={culturaFiltroId}
           onCulturaFiltroChange={setCulturaFiltroId}
+          termoBusca={termoBusca}
+          onTermoBuscaChange={setTermoBusca}
+          buscaAplicada={buscaAplicada}
+          pagina={pagina}
+          tamanhoPagina={tamanhoPagina}
+          totalElementos={totalElementos}
+          totalPaginas={totalPaginas}
+          onPaginaChange={setPagina}
+          onTamanhoPaginaChange={setTamanhoPagina}
           onInterpretar={handleAbrirInterpretacao}
           onEditar={(a) => {
             setAnaliseEmEdicao(a);

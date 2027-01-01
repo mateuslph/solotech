@@ -13,6 +13,13 @@ export function useSoilAnalyses() {
   const [culturaFiltroId, setCulturaFiltroId] = useState<number | undefined>(
     undefined
   );
+  const [termoBusca, setTermoBusca] = useState('');
+  const [buscaAplicada, setBuscaAplicada] = useState('');
+  const [pagina, setPagina] = useState(0);
+  const [tamanhoPagina, setTamanhoPagina] = useState(10);
+  const [totalElementos, setTotalElementos] = useState(0);
+  const [totalPaginas, setTotalPaginas] = useState(0);
+
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
@@ -23,12 +30,35 @@ export function useSoilAnalyses() {
     useState<SoilInterpretationResponse | null>(null);
   const [interpretando, setInterpretando] = useState(false);
 
-  const carregarAnalises = useCallback(async (culturaId?: number) => {
+  // Debounce da busca para evitar excesso de requisições enquanto digita
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setBuscaAplicada(termoBusca.trim());
+      setPagina(0);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [termoBusca]);
+
+  const carregarAnalises = useCallback(async () => {
     setCarregando(true);
     setErroGeral(null);
     try {
-      const dados = await soilAnalysisService.listar(culturaId);
-      setAnalises(dados);
+      const pageData = await soilAnalysisService.listar({
+        culturaId: culturaFiltroId,
+        busca: buscaAplicada,
+        page: pagina,
+        size: tamanhoPagina,
+      });
+
+      if (Array.isArray(pageData)) {
+        setAnalises(pageData);
+        setTotalElementos(pageData.length);
+        setTotalPaginas(1);
+      } else {
+        setAnalises(pageData?.content ?? []);
+        setTotalElementos(pageData?.totalElements ?? 0);
+        setTotalPaginas(pageData?.totalPages ?? 0);
+      }
     } catch {
       const msg = 'Não foi possível carregar as análises de solo.';
       setErroGeral(msg);
@@ -36,11 +66,21 @@ export function useSoilAnalyses() {
     } finally {
       setCarregando(false);
     }
-  }, []);
+  }, [culturaFiltroId, buscaAplicada, pagina, tamanhoPagina]);
 
   useEffect(() => {
-    carregarAnalises(culturaFiltroId);
-  }, [carregarAnalises, culturaFiltroId]);
+    carregarAnalises();
+  }, [carregarAnalises]);
+
+  const alterarCulturaFiltro = useCallback((id: number | undefined) => {
+    setCulturaFiltroId(id);
+    setPagina(0);
+  }, []);
+
+  const alterarTamanhoPagina = useCallback((novoTamanho: number) => {
+    setTamanhoPagina(novoTamanho);
+    setPagina(0);
+  }, []);
 
   const limparErros = useCallback(() => {
     setErroGeral(null);
@@ -63,10 +103,13 @@ export function useSoilAnalyses() {
           await soilAnalysisService.cadastrar(payload);
           toast.success('Análise de solo cadastrada com sucesso!');
         }
-        await carregarAnalises(culturaFiltroId);
+        await carregarAnalises();
         return true;
       } catch (err) {
-        const parsed = parseApiError(err, 'Erro inesperado ao salvar análise de solo.');
+        const parsed = parseApiError(
+          err,
+          'Erro inesperado ao salvar análise de solo.'
+        );
         setErroGeral(parsed.message);
         setErrosCampo(parsed.fieldErrors);
         toast.error(parsed.message);
@@ -75,7 +118,7 @@ export function useSoilAnalyses() {
         setSalvando(false);
       }
     },
-    [carregarAnalises, culturaFiltroId, limparErros]
+    [carregarAnalises, limparErros]
   );
 
   const excluirAnalise = useCallback(
@@ -84,7 +127,12 @@ export function useSoilAnalyses() {
       try {
         await soilAnalysisService.excluir(analise.id);
         toast.success(`Análise #${analise.id} excluída.`);
-        await carregarAnalises(culturaFiltroId);
+
+        if ((analises?.length ?? 0) === 1 && pagina > 0) {
+          setPagina((prev) => prev - 1);
+        } else {
+          await carregarAnalises();
+        }
         return true;
       } catch {
         toast.error('Erro ao excluir análise de solo.');
@@ -93,7 +141,7 @@ export function useSoilAnalyses() {
         setExcluindo(false);
       }
     },
-    [carregarAnalises, culturaFiltroId]
+    [analises, pagina, carregarAnalises]
   );
 
   const gerarInterpretacao = useCallback(
@@ -122,7 +170,16 @@ export function useSoilAnalyses() {
   return {
     analises,
     culturaFiltroId,
-    setCulturaFiltroId,
+    setCulturaFiltroId: alterarCulturaFiltro,
+    termoBusca,
+    setTermoBusca,
+    buscaAplicada,
+    pagina,
+    setPagina,
+    tamanhoPagina,
+    setTamanhoPagina: alterarTamanhoPagina,
+    totalElementos,
+    totalPaginas,
     carregando,
     salvando,
     excluindo,

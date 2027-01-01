@@ -9,7 +9,10 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -25,12 +28,13 @@ public class SoilAnalysisController {
     }
 
     @GetMapping
-    public ResponseEntity<List<SoilAnalysisResponse>> listar(
-            @RequestParam(required = false) Long culturaId) {
+    public ResponseEntity<Page<SoilAnalysisResponse>> listar(
+            @RequestParam(required = false) Long culturaId,
+            @RequestParam(required = false) String busca,
+            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
-        List<SoilAnalysisResponse> response = service.listar(culturaId).stream()
-                .map(SoilAnalysisResponse::fromEntity)
-                .toList();
+        Page<SoilAnalysisResponse> response = service.listar(culturaId, busca, pageable)
+                .map(SoilAnalysisResponse::fromEntity);
 
         return ResponseEntity.ok(response);
     }

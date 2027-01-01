@@ -1,14 +1,42 @@
 import { api } from '../../../lib/api';
+import type { PageResponse } from '../../../types/api';
 import type {
   SoilAnalysis,
   SoilAnalysisRequest,
   SoilInterpretationResponse,
 } from '../types/soilAnalysis';
 
+export interface ListSoilAnalysesParams {
+  culturaId?: number;
+  busca?: string;
+  page?: number;
+  size?: number;
+}
+
 export const soilAnalysisService = {
-  listar: async (culturaId?: number): Promise<SoilAnalysis[]> => {
-    const params = culturaId ? { culturaId } : undefined;
-    const { data } = await api.get<SoilAnalysis[]>('/analises-solo', { params });
+  listar: async ({
+    culturaId,
+    busca,
+    page = 0,
+    size = 10,
+  }: ListSoilAnalysesParams = {}): Promise<
+    PageResponse<SoilAnalysis> | SoilAnalysis[]
+  > => {
+    const params: Record<string, string | number> = { page, size };
+
+    if (culturaId !== undefined) {
+      params.culturaId = culturaId;
+    }
+
+    const termo = busca?.trim();
+    if (termo) {
+      params.busca = termo;
+    }
+
+    const { data } = await api.get<
+      PageResponse<SoilAnalysis> | SoilAnalysis[]
+    >('/analises-solo', { params });
+
     return data;
   },
 
