@@ -27,35 +27,24 @@ CREATE TABLE regras_adubacao (
 CREATE INDEX idx_regras_adubacao_lookup
     ON regras_adubacao(manual_id, cultura_id, nutriente, classe_solo);
 
--- ----------------------------------------------------------------------------
--- 1. Seed do Manual Técnico Vigente
--- ----------------------------------------------------------------------------
 INSERT INTO manuais_tecnicos (nome, ano, ativo)
 VALUES ('CQFS-RS/SC 2016 (Mehlich-1 / ROLAS-RS)', 2016, TRUE)
 ON CONFLICT (nome) DO NOTHING;
 
--- ----------------------------------------------------------------------------
--- 2. Seeds Iniciais de Regras de Adubação (kg/ha)
---    Usa subquery por nome (ILIKE) para vincular às culturas já semeadas no V2
--- ----------------------------------------------------------------------------
-
--- SOJA (Leguminosa: N = 0 pela fixação biológica)
+-- SOJA
 INSERT INTO regras_adubacao (manual_id, cultura_id, nutriente, classe_solo, dose_kg_ha)
 SELECT m.id, c.id, r.nutriente, r.classe_solo, r.dose_kg_ha
 FROM manuais_tecnicos m
          JOIN culturas c ON LOWER(c.nome) = 'soja'
          CROSS JOIN (VALUES
-                         -- Nitrogênio (FBN)
                          ('N',    'Baixo',        0.00),
                          ('N',    'Médio',        0.00),
                          ('N',    'Alto',         0.00),
-                         -- Fósforo (P2O5 - 1º cultivo / referência grãos CQFS-RS/SC 2016)
                          ('P2O5', 'Muito Baixo', 140.00),
                          ('P2O5', 'Baixo',       100.00),
                          ('P2O5', 'Médio',        70.00),
                          ('P2O5', 'Alto',         50.00),
                          ('P2O5', 'Muito Alto',    0.00),
-                         -- Potássio (K2O)
                          ('K2O',  'Muito Baixo', 120.00),
                          ('K2O',  'Baixo',        90.00),
                          ('K2O',  'Médio',        60.00),
@@ -65,23 +54,20 @@ FROM manuais_tecnicos m
 WHERE m.nome = 'CQFS-RS/SC 2016 (Mehlich-1 / ROLAS-RS)'
 ON CONFLICT (manual_id, cultura_id, nutriente, classe_solo) DO NOTHING;
 
--- MILHO (Gramínea: alta resposta a N conforme M.O.)
+-- MILHO
 INSERT INTO regras_adubacao (manual_id, cultura_id, nutriente, classe_solo, dose_kg_ha)
 SELECT m.id, c.id, r.nutriente, r.classe_solo, r.dose_kg_ha
 FROM manuais_tecnicos m
          JOIN culturas c ON LOWER(c.nome) = 'milho'
          CROSS JOIN (VALUES
-                         -- Nitrogênio
                          ('N',    'Baixo',       120.00),
                          ('N',    'Médio',        90.00),
                          ('N',    'Alto',         60.00),
-                         -- Fósforo (P2O5)
                          ('P2O5', 'Muito Baixo', 150.00),
                          ('P2O5', 'Baixo',       110.00),
                          ('P2O5', 'Médio',        80.00),
                          ('P2O5', 'Alto',         60.00),
                          ('P2O5', 'Muito Alto',    0.00),
-                         -- Potássio (K2O)
                          ('K2O',  'Muito Baixo', 120.00),
                          ('K2O',  'Baixo',        90.00),
                          ('K2O',  'Médio',        60.00),
@@ -97,17 +83,14 @@ SELECT m.id, c.id, r.nutriente, r.classe_solo, r.dose_kg_ha
 FROM manuais_tecnicos m
          JOIN culturas c ON LOWER(c.nome) = 'trigo'
          CROSS JOIN (VALUES
-                         -- Nitrogênio
                          ('N',    'Baixo',        90.00),
                          ('N',    'Médio',        70.00),
                          ('N',    'Alto',         50.00),
-                         -- Fósforo (P2O5)
                          ('P2O5', 'Muito Baixo', 120.00),
                          ('P2O5', 'Baixo',        90.00),
                          ('P2O5', 'Médio',        60.00),
                          ('P2O5', 'Alto',         45.00),
                          ('P2O5', 'Muito Alto',    0.00),
-                         -- Potássio (K2O)
                          ('K2O',  'Muito Baixo', 100.00),
                          ('K2O',  'Baixo',        75.00),
                          ('K2O',  'Médio',        50.00),
@@ -123,17 +106,14 @@ SELECT m.id, c.id, r.nutriente, r.classe_solo, r.dose_kg_ha
 FROM manuais_tecnicos m
          JOIN culturas c ON LOWER(c.nome) IN ('feijão', 'feijao')
          CROSS JOIN (VALUES
-                         -- Nitrogênio
                          ('N',    'Baixo',         0.00),
                          ('N',    'Médio',         0.00),
                          ('N',    'Alto',          0.00),
-                         -- Fósforo (P2O5)
                          ('P2O5', 'Muito Baixo', 120.00),
                          ('P2O5', 'Baixo',        90.00),
                          ('P2O5', 'Médio',        60.00),
                          ('P2O5', 'Alto',         40.00),
                          ('P2O5', 'Muito Alto',    0.00),
-                         -- Potássio (K2O)
                          ('K2O',  'Muito Baixo', 100.00),
                          ('K2O',  'Baixo',        70.00),
                          ('K2O',  'Médio',        50.00),

@@ -27,10 +27,10 @@ public class FertilizationRule {
     private Culture cultura;
 
     @Column(nullable = false, length = 10)
-    private String nutriente; // "N", "P2O5" ou "K2O"
+    private String nutriente;
 
     @Column(name = "classe_solo", nullable = false, length = 20)
-    private String classeSolo; // "Muito Baixo", "Baixo", "Médio", "Alto", "Muito Alto"
+    private String classeSolo;
 
     @Column(name = "dose_kg_ha", nullable = false, precision = 6, scale = 2)
     private BigDecimal doseKgHa;

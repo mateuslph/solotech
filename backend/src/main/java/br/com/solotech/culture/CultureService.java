@@ -16,16 +16,6 @@ public class CultureService {
     }
 
     @Transactional(readOnly = true)
-    public List<Culture> listarAtivas() {
-        return repository.findAllByAtivaTrueOrderByNomeAsc();
-    }
-
-    @Transactional(readOnly = true)
-    public List<Culture> listarAtivasPorGrupo(String grupoCultura) {
-        return repository.findAllByGrupoCulturaIgnoreCaseAndAtivaTrueOrderByNomeAsc(grupoCultura.trim());
-    }
-
-    @Transactional(readOnly = true)
     public List<Culture> listar(String grupoCultura, boolean incluirInativas) {
         boolean temGrupo = grupoCultura != null && !grupoCultura.isBlank();
         String grupo = temGrupo ? grupoCultura.trim() : null;

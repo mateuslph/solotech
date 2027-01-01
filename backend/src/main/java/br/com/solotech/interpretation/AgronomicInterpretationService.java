@@ -1,6 +1,5 @@
 package br.com.solotech.interpretation;
 
-import br.com.solotech.dto.CommercialFertilizersResponse;
 import br.com.solotech.soilanalysis.SoilAnalysis;
 import br.com.solotech.soilanalysis.SoilAnalysisService;
 import java.math.BigDecimal;
@@ -16,6 +15,13 @@ public class AgronomicInterpretationService {
 
     private static final BigDecimal K_TO_CMOLC = new BigDecimal("391");
     private static final BigDecimal CEM = new BigDecimal("100");
+    private static final BigDecimal PRNT_PADRAO = new BigDecimal("80");
+
+    private static final BigDecimal TEOR_UREIA = new BigDecimal("0.45");
+    private static final BigDecimal TEOR_MAP_P = new BigDecimal("0.52");
+    private static final BigDecimal TEOR_MAP_N = new BigDecimal("0.11");
+    private static final BigDecimal TEOR_SFS_P = new BigDecimal("0.18");
+    private static final BigDecimal TEOR_KCL_K = new BigDecimal("0.60");
 
     private final SoilAnalysisService soilAnalysisService;
     private final TechnicalManualRepository manualRepository;
@@ -33,39 +39,30 @@ public class AgronomicInterpretationService {
     @Transactional(readOnly = true)
     public SoilInterpretationResponse interpretar(Long analiseId, BigDecimal prntInformado) {
         SoilAnalysis a = soilAnalysisService.buscarPorId(analiseId);
-        BigDecimal prnt = (prntInformado != null && prntInformado.compareTo(BigDecimal.ZERO) > 0)
-                ? prntInformado
-                : new BigDecimal("80");
+        BigDecimal prnt = resolverPrnt(prntInformado);
 
-        // 0. Busca o manual técnico vigente (ex.: CQFS-RS/SC 2016)
         Optional<TechnicalManual> manualOpt = manualRepository.findFirstByAtivoTrueOrderByAnoDesc();
         Long manualId = manualOpt.map(TechnicalManual::getId).orElse(null);
-        String nomeManual = manualOpt.map(TechnicalManual::getNome)
-                .orElse("CQFS-RS/SC 2016");
+        String nomeManual = manualOpt.map(TechnicalManual::getNome).orElse("CQFS-RS/SC 2016");
 
         List<String> notas = new ArrayList<>();
-        notas.add("Interpretação baseada no Manual " + nomeManual
-                + " — método Mehlich-1 (normas ROLAS/RS).");
+        notas.add("Interpretação baseada no Manual " + nomeManual + " — método Mehlich-1 (normas ROLAS/RS).");
 
-        // 1. Classificações de solo (Mehlich-1)
         String classeArgila = classificarArgila(a.getArgila());
         String classeMo = classificarMateriaOrganica(a.getMateriaOrganica());
         String classeP = classificarFosforo(a.getFosforoP(), a.getArgila());
         String classeK = classificarPotassio(a.getPotassioK());
 
-        // 2. Soma de bases e CTC efetiva (cmolc/dm³)
         BigDecimal kCmolc = a.getPotassioK().divide(K_TO_CMOLC, 4, RoundingMode.HALF_UP);
         BigDecimal somaBases = a.getCalcioCa().add(a.getMagnesioMg()).add(kCmolc)
                 .setScale(2, RoundingMode.HALF_UP);
         BigDecimal ctcEfetiva = somaBases.add(a.getAluminioAl())
                 .setScale(2, RoundingMode.HALF_UP);
 
-        // 3. Calagem por índice SMP (referência pH 6,0)
         BigDecimal calcarioPrnt100 = calcularCalcarioSmpPh60(a.getPhAgua(), a.getIndiceSmp(), notas);
         BigDecimal calcarioPrnt = calcarioPrnt100.multiply(CEM)
                 .divide(prnt, 2, RoundingMode.HALF_UP);
 
-        // 4. Recomendação de N, P2O5 e K2O lendo do banco (com fallback)
         Long culturaId = a.getCultura().getId();
         String nomeCultura = a.getCultura().getNome();
 
@@ -81,9 +78,8 @@ public class AgronomicInterpretationService {
                 manualId, culturaId, "K2O", classeK,
                 recomendarK2OFallback(classeK), notas, nomeCultura);
 
-        // 5. Conversão em fertilizantes comerciais (kg/ha)
         CommercialFertilizersResponse fertilizantesComerciais =
-                SoilInterpretationResponse.calcularFertilizantesComerciais(recN, recP2O5, recK2O);
+                calcularFertilizantesComerciais(recN, recP2O5, recK2O);
 
         if (fertilizantesComerciais.mapKgHa().compareTo(BigDecimal.ZERO) > 0
                 && recN.compareTo(BigDecimal.ZERO) > 0) {
@@ -117,6 +113,32 @@ public class AgronomicInterpretationService {
                 fertilizantesComerciais,
                 notas
         );
+    }
+
+    private BigDecimal resolverPrnt(BigDecimal prntInformado) {
+        if (prntInformado == null) {
+            return PRNT_PADRAO;
+        }
+        if (prntInformado.compareTo(BigDecimal.ZERO) <= 0 || prntInformado.compareTo(CEM) > 0) {
+            throw new IllegalArgumentException("O PRNT deve ser maior que 0 e menor ou igual a 100.");
+        }
+        return prntInformado;
+    }
+
+    private CommercialFertilizersResponse calcularFertilizantesComerciais(
+            BigDecimal recN, BigDecimal recP2O5, BigDecimal recK2O) {
+
+        BigDecimal ureia = recN.divide(TEOR_UREIA, 1, RoundingMode.HALF_UP);
+        BigDecimal map = recP2O5.divide(TEOR_MAP_P, 1, RoundingMode.HALF_UP);
+        BigDecimal nDoMap = map.multiply(TEOR_MAP_N).setScale(1, RoundingMode.HALF_UP);
+
+        BigDecimal nRestante = recN.subtract(nDoMap).max(BigDecimal.ZERO);
+        BigDecimal ureiaComDesconto = nRestante.divide(TEOR_UREIA, 1, RoundingMode.HALF_UP);
+
+        BigDecimal sfs = recP2O5.divide(TEOR_SFS_P, 1, RoundingMode.HALF_UP);
+        BigDecimal kcl = recK2O.divide(TEOR_KCL_K, 1, RoundingMode.HALF_UP);
+
+        return new CommercialFertilizersResponse(ureia, map, nDoMap, ureiaComDesconto, sfs, kcl);
     }
 
     private BigDecimal buscarDoseOuFallback(
@@ -158,7 +180,6 @@ public class AgronomicInterpretationService {
         return "Alto";
     }
 
-    // Referência geral Mehlich-1 para grãos (CQFS-RS/SC 2016)
     private String classificarFosforo(BigDecimal p, BigDecimal argila) {
         double pv = p.doubleValue();
         double av = argila.doubleValue();
@@ -201,7 +222,6 @@ public class AgronomicInterpretationService {
         return BigDecimal.valueOf(dose).setScale(2, RoundingMode.HALF_UP);
     }
 
-    // Fallbacks caso a cultura ainda não tenha regras cadastradas em regras_adubacao
     private BigDecimal recomendarNFallback(String cultura, String classeMo) {
         String c = cultura.toLowerCase();
         if (c.contains("soja") || c.contains("feijão") || c.contains("feijao")) {

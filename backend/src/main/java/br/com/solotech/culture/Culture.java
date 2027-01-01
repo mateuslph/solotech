@@ -38,49 +38,17 @@ public class Culture {
         this.referenciaManual = referenciaManual;
     }
 
-    public Long getId() {
-        return id;
-    }
-
-    public String getNome() {
-        return nome;
-    }
-
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
-
-    public String getGrupoCultura() {
-        return grupoCultura;
-    }
-
-    public void setGrupoCultura(String grupoCultura) {
-        this.grupoCultura = grupoCultura;
-    }
-
-    public boolean isAtiva() {
-        return ativa;
-    }
-
-    public void setAtiva(boolean ativa) {
-        this.ativa = ativa;
-    }
-
-    public boolean isValidadaNoManual() {
-        return validadaNoManual;
-    }
-
-    public void setValidadaNoManual(boolean validadaNoManual) {
-        this.validadaNoManual = validadaNoManual;
-    }
-
-    public String getReferenciaManual() {
-        return referenciaManual;
-    }
-
-    public void setReferenciaManual(String referenciaManual) {
-        this.referenciaManual = referenciaManual;
-    }
+    public Long getId() { return id; }
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
+    public String getGrupoCultura() { return grupoCultura; }
+    public void setGrupoCultura(String grupoCultura) { this.grupoCultura = grupoCultura; }
+    public boolean isAtiva() { return ativa; }
+    public void setAtiva(boolean ativa) { this.ativa = ativa; }
+    public boolean isValidadaNoManual() { return validadaNoManual; }
+    public void setValidadaNoManual(boolean validadaNoManual) { this.validadaNoManual = validadaNoManual; }
+    public String getReferenciaManual() { return referenciaManual; }
+    public void setReferenciaManual(String referenciaManual) { this.referenciaManual = referenciaManual; }
 
     @Override
     public boolean equals(Object o) {
