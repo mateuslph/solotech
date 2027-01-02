@@ -8,6 +8,8 @@ import type {
   SoilInterpretationResponse,
 } from '../types/soilAnalysis';
 
+export type SortDirection = 'asc' | 'desc';
+
 export function useSoilAnalyses() {
   const [analises, setAnalises] = useState<SoilAnalysis[]>([]);
   const [culturaFiltroId, setCulturaFiltroId] = useState<number | undefined>(
@@ -19,6 +21,9 @@ export function useSoilAnalyses() {
   const [tamanhoPagina, setTamanhoPagina] = useState(10);
   const [totalElementos, setTotalElementos] = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(0);
+
+  const [sortField, setSortField] = useState<string>('createdAt');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
 
   const [carregando, setCarregando] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -48,6 +53,7 @@ export function useSoilAnalyses() {
         busca: buscaAplicada,
         page: pagina,
         size: tamanhoPagina,
+        sort: `${sortField},${sortDirection}`,
       });
 
       if (Array.isArray(pageData)) {
@@ -66,11 +72,31 @@ export function useSoilAnalyses() {
     } finally {
       setCarregando(false);
     }
-  }, [culturaFiltroId, buscaAplicada, pagina, tamanhoPagina]);
+  }, [
+    culturaFiltroId,
+    buscaAplicada,
+    pagina,
+    tamanhoPagina,
+    sortField,
+    sortDirection,
+  ]);
 
   useEffect(() => {
     carregarAnalises();
   }, [carregarAnalises]);
+
+  const alternarOrdenacao = useCallback(
+    (campo: string) => {
+      if (sortField === campo) {
+        setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      } else {
+        setSortField(campo);
+        setSortDirection('asc');
+      }
+      setPagina(0);
+    },
+    [sortField]
+  );
 
   const alterarCulturaFiltro = useCallback((id: number | undefined) => {
     setCulturaFiltroId(id);
@@ -180,6 +206,9 @@ export function useSoilAnalyses() {
     setTamanhoPagina: alterarTamanhoPagina,
     totalElementos,
     totalPaginas,
+    sortField,
+    sortDirection,
+    alternarOrdenacao,
     carregando,
     salvando,
     excluindo,

@@ -1,4 +1,7 @@
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   FileBarChart2,
@@ -8,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Culture } from '../../cultures/types/culture';
+import type { SortDirection } from '../hooks/useSoilAnalyses';
 import type { SoilAnalysis } from '../types/soilAnalysis';
 
 interface SoilAnalysisTableProps {
@@ -23,12 +27,23 @@ interface SoilAnalysisTableProps {
   tamanhoPagina: number;
   totalElementos: number;
   totalPaginas: number;
+  sortField: string;
+  sortDirection: SortDirection;
+  onSortChange: (campo: string) => void;
   onPaginaChange: (novaPagina: number) => void;
   onTamanhoPaginaChange: (novoTamanho: number) => void;
   onInterpretar: (analise: SoilAnalysis) => void;
   onEditar: (analise: SoilAnalysis) => void;
   onExcluir: (analise: SoilAnalysis) => void;
 }
+
+const sortableColumns = [
+  { label: 'Identificação', field: 'produtor' },
+  { label: 'Cultura', field: 'cultura.nome' },
+  { label: 'pH / SMP', field: 'phAgua' },
+  { label: 'M.O. / Argila', field: 'materiaOrganica' },
+  { label: 'P / K (mg/dm³)', field: 'fosforoP' },
+] as const;
 
 export function SoilAnalysisTable({
   analises,
@@ -43,6 +58,9 @@ export function SoilAnalysisTable({
   tamanhoPagina,
   totalElementos,
   totalPaginas,
+  sortField,
+  sortDirection,
+  onSortChange,
   onPaginaChange,
   onTamanhoPaginaChange,
   onInterpretar,
@@ -51,6 +69,17 @@ export function SoilAnalysisTable({
 }: SoilAnalysisTableProps) {
   const inicio = totalElementos === 0 ? 0 : pagina * tamanhoPagina + 1;
   const fim = Math.min((pagina + 1) * tamanhoPagina, totalElementos);
+
+  const renderSortIcon = (field: string) => {
+    if (sortField !== field) {
+      return <ArrowUpDown size={13} className="text-slate-400" />;
+    }
+    return sortDirection === 'asc' ? (
+      <ArrowUp size={13} className="text-emerald-600" />
+    ) : (
+      <ArrowDown size={13} className="text-emerald-600" />
+    );
+  };
 
   return (
     <section className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
@@ -108,11 +137,23 @@ export function SoilAnalysisTable({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
-              <th className="px-6 py-3">Identificação</th>
-              <th className="px-6 py-3">Cultura</th>
-              <th className="px-6 py-3">pH / SMP</th>
-              <th className="px-6 py-3">M.O. / Argila</th>
-              <th className="px-6 py-3">P / K (mg/dm³)</th>
+              {sortableColumns.map(({ label, field }) => {
+                const ativo = sortField === field;
+                return (
+                  <th key={field} className="px-6 py-3">
+                    <button
+                      type="button"
+                      onClick={() => onSortChange(field)}
+                      className={`inline-flex items-center gap-1.5 uppercase tracking-wider transition cursor-pointer hover:text-slate-900 ${
+                        ativo ? 'text-emerald-700' : ''
+                      }`}
+                    >
+                      {label}
+                      {renderSortIcon(field)}
+                    </button>
+                  </th>
+                );
+              })}
               <th className="px-6 py-3 text-right">Ações</th>
             </tr>
           </thead>

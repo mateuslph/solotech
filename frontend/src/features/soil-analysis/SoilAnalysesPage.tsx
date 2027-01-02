@@ -23,6 +23,9 @@ export function SoilAnalysesPage() {
     setTamanhoPagina,
     totalElementos,
     totalPaginas,
+    sortField,
+    sortDirection,
+    alternarOrdenacao,
     carregando,
     salvando,
     excluindo,
@@ -109,6 +112,9 @@ export function SoilAnalysesPage() {
           tamanhoPagina={tamanhoPagina}
           totalElementos={totalElementos}
           totalPaginas={totalPaginas}
+          sortField={sortField}
+          sortDirection={sortDirection}
+          onSortChange={alternarOrdenacao}
           onPaginaChange={setPagina}
           onTamanhoPaginaChange={setTamanhoPagina}
           onInterpretar={handleAbrirInterpretacao}

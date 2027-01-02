@@ -11,6 +11,7 @@ export interface ListSoilAnalysesParams {
   busca?: string;
   page?: number;
   size?: number;
+  sort?: string;
 }
 
 export const soilAnalysisService = {
@@ -19,10 +20,11 @@ export const soilAnalysisService = {
     busca,
     page = 0,
     size = 10,
+    sort = 'createdAt,desc',
   }: ListSoilAnalysesParams = {}): Promise<
     PageResponse<SoilAnalysis> | SoilAnalysis[]
   > => {
-    const params: Record<string, string | number> = { page, size };
+    const params: Record<string, string | number> = { page, size, sort };
 
     if (culturaId !== undefined) {
       params.culturaId = culturaId;

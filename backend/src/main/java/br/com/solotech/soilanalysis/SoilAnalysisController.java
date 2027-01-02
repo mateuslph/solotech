@@ -9,7 +9,10 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -20,6 +23,22 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RestController
 @RequestMapping("/api/v1/analises-solo")
 public class SoilAnalysisController {
+
+    private static final Set<String> CAMPOS_ORDENACAO_PERMITIDOS = Set.of(
+            "id",
+            "produtor",
+            "propriedade",
+            "talhao",
+            "dataColeta",
+            "phAgua",
+            "materiaOrganica",
+            "fosforoP",
+            "potassioK",
+            "createdAt",
+            "cultura.nome"
+    );
+
+    private static final Sort ORDENACAO_PADRAO = Sort.by(Sort.Direction.DESC, "createdAt");
 
     private final SoilAnalysisService service;
 
@@ -33,7 +52,9 @@ public class SoilAnalysisController {
             @RequestParam(required = false) String busca,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
-        Page<SoilAnalysisResponse> response = service.listar(culturaId, busca, pageable)
+        Pageable pageableSeguro = sanitizarPageable(pageable);
+
+        Page<SoilAnalysisResponse> response = service.listar(culturaId, busca, pageableSeguro)
                 .map(SoilAnalysisResponse::fromEntity);
 
         return ResponseEntity.ok(response);
@@ -70,6 +91,20 @@ public class SoilAnalysisController {
     public ResponseEntity<Void> excluir(@PathVariable Long id) {
         service.excluir(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private Pageable sanitizarPageable(Pageable pageable) {
+        List<Sort.Order> ordensValidas = pageable.getSort().stream()
+                .filter(order -> CAMPOS_ORDENACAO_PERMITIDOS.contains(order.getProperty()))
+                .toList();
+
+        Sort sortSeguro = ordensValidas.isEmpty() ? ORDENACAO_PADRAO : Sort.by(ordensValidas);
+
+        return PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                sortSeguro
+        );
     }
 
     public record SoilAnalysisRequest(
