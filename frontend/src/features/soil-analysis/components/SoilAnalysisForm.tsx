@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlaskConical, Plus, X } from 'lucide-react';
+import { FlaskConical, Plus, Sparkles, X } from 'lucide-react';
 import type { Culture } from '../../cultures/types/culture';
 import type { SoilAnalysis, SoilAnalysisRequest } from '../types/soilAnalysis';
 
@@ -34,6 +34,99 @@ const initialState = {
   aluminioAl: '',
 };
 
+const EXEMPLOS_PREENCHIMENTO = [
+  {
+    culturaSugerida: 'soja',
+    produtor: 'Mateus Lunkes Pereira',
+    propriedade: 'Fazenda Boa Vista',
+    talhao: 'Talhão 01',
+    dataColeta: '2026-12-20',
+    laboratorio: 'ROLAS Regional',
+    observacoes: 'Solo ácido em plantio direto (0–20 cm). Cultivo soja/trigo.',
+    phAgua: '5.2',
+    indiceSmp: '5.4',
+    materiaOrganica: '3.2',
+    argila: '45',
+    fosforoP: '6.5',
+    potassioK: '85',
+    calcioCa: '4.2',
+    magnesioMg: '1.8',
+    aluminioAl: '0.4',
+  },
+  {
+    culturaSugerida: 'milho',
+    produtor: 'Carlos Eduardo Silva',
+    propriedade: 'Sítio São José',
+    talhao: 'Gleba Norte',
+    dataColeta: '2026-12-18',
+    laboratorio: 'AgroLab Passo Fundo',
+    observacoes: 'Área de milho verão com baixa fertilidade inicial de P e K.',
+    phAgua: '5.6',
+    indiceSmp: '5.9',
+    materiaOrganica: '2.1',
+    argila: '28',
+    fosforoP: '3.8',
+    potassioK: '52',
+    calcioCa: '3.1',
+    magnesioMg: '1.2',
+    aluminioAl: '0.2',
+  },
+  {
+    culturaSugerida: 'trigo',
+    produtor: 'Mariana Oliveira Costa',
+    propriedade: 'Granja Santa Clara',
+    talhao: 'Pivô 03',
+    dataColeta: '2026-12-15',
+    laboratorio: 'Laboratório SoloFértil',
+    observacoes: 'Área já corrigida com calcário há 2 safras. Alta fertilidade.',
+    phAgua: '6.3',
+    indiceSmp: '6.6',
+    materiaOrganica: '4.1',
+    argila: '55',
+    fosforoP: '18.5',
+    potassioK: '145',
+    calcioCa: '6.8',
+    magnesioMg: '2.9',
+    aluminioAl: '0.0',
+  },
+  {
+    culturaSugerida: 'pastag',
+    produtor: 'João Pedro Almeida',
+    propriedade: 'Estância do Sul',
+    talhao: 'Piquete 07',
+    dataColeta: '2026-12-10',
+    laboratorio: 'ROLAS Campo',
+    observacoes: 'Solo arenoso, muito ácido e com alumínio tóxico elevado.',
+    phAgua: '4.8',
+    indiceSmp: '5.0',
+    materiaOrganica: '1.7',
+    argila: '18',
+    fosforoP: '4.2',
+    potassioK: '40',
+    calcioCa: '1.9',
+    magnesioMg: '0.7',
+    aluminioAl: '1.6',
+  },
+  {
+    culturaSugerida: 'arroz',
+    produtor: 'Fernanda Rocha Mendes',
+    propriedade: 'Chácara da Várzea',
+    talhao: 'Quadro 02',
+    dataColeta: '2026-12-05',
+    laboratorio: 'LabVárzea RS',
+    observacoes: 'Área de várzea muito argilosa com teor elevado de matéria orgânica.',
+    phAgua: '5.8',
+    indiceSmp: '6.1',
+    materiaOrganica: '5.4',
+    argila: '62',
+    fosforoP: '9.8',
+    potassioK: '96',
+    calcioCa: '5.4',
+    magnesioMg: '2.3',
+    aluminioAl: '0.1',
+  },
+] as const;
+
 const labFields = [
   { key: 'phAgua', label: 'pH em água', step: '0.01', min: '3.0', max: '10.0', ph: '5.40' },
   { key: 'indiceSmp', label: 'Índice SMP', step: '0.01', min: '3.0', max: '9.0', ph: '5.80' },
@@ -55,6 +148,7 @@ export function SoilAnalysisForm({
   onCancelEdit,
 }: SoilAnalysisFormProps) {
   const [form, setForm] = useState(initialState);
+  const [indiceExemplo, setIndiceExemplo] = useState(0);
 
   useEffect(() => {
     if (analiseEmEdicao) {
@@ -98,6 +192,39 @@ export function SoilAnalysisForm({
     return culturasAtivas;
   }, [analiseEmEdicao, culturasAtivas]);
 
+  const handlePreencherExemplo = () => {
+    const exemplo = EXEMPLOS_PREENCHIMENTO[indiceExemplo];
+    const culturaEncontrada = culturasAtivas.find((c) =>
+      c.nome.toLowerCase().includes(exemplo.culturaSugerida)
+    );
+    const culturaId = culturaEncontrada
+      ? String(culturaEncontrada.id)
+      : culturasAtivas[0]
+        ? String(culturasAtivas[0].id)
+        : '';
+
+    setForm({
+      culturaId,
+      produtor: exemplo.produtor,
+      propriedade: exemplo.propriedade,
+      talhao: exemplo.talhao,
+      dataColeta: exemplo.dataColeta,
+      laboratorio: exemplo.laboratorio,
+      observacoes: exemplo.observacoes,
+      phAgua: exemplo.phAgua,
+      indiceSmp: exemplo.indiceSmp,
+      materiaOrganica: exemplo.materiaOrganica,
+      argila: exemplo.argila,
+      fosforoP: exemplo.fosforoP,
+      potassioK: exemplo.potassioK,
+      calcioCa: exemplo.calcioCa,
+      magnesioMg: exemplo.magnesioMg,
+      aluminioAl: exemplo.aluminioAl,
+    });
+
+    setIndiceExemplo((prev) => (prev + 1) % EXEMPLOS_PREENCHIMENTO.length);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -132,7 +259,7 @@ export function SoilAnalysisForm({
 
   return (
     <section className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-      <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+      <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
         <div className="flex items-center gap-2">
           <FlaskConical size={16} className="text-emerald-600" />
           <h2 className="text-sm font-semibold text-slate-800">
@@ -141,15 +268,30 @@ export function SoilAnalysisForm({
               : 'Nova Análise de Solo (Mehlich-1 / CQFS-RS/SC)'}
           </h2>
         </div>
-        {analiseEmEdicao && (
-          <button
-            type="button"
-            onClick={onCancelEdit}
-            className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
-          >
-            <X size={14} /> Cancelar edição
-          </button>
-        )}
+
+        <div className="flex items-center gap-2">
+          {!analiseEmEdicao && (
+            <button
+              type="button"
+              onClick={handlePreencherExemplo}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
+            >
+              <Sparkles size={14} />
+              Preencher Exemplo ({indiceExemplo + 1}/
+              {EXEMPLOS_PREENCHIMENTO.length})
+            </button>
+          )}
+
+          {analiseEmEdicao && (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              <X size={14} /> Cancelar edição
+            </button>
+          )}
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="p-6 space-y-6">

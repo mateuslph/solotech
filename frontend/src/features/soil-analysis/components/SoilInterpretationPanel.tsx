@@ -1,5 +1,11 @@
-import { useMemo, useState } from 'react';
-import { FlaskConical, Printer } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { FlaskConical, Layers, Printer } from 'lucide-react';
+import {
+  CULTURAS_CQFS,
+  calcularAdubacaoDecomposta,
+  type CultivoNumero,
+  type CulturaCqfs,
+} from '../data/cqfsCatalog';
 import type {
   SoilAnalysis,
   SoilInterpretationResponse,
@@ -39,11 +45,28 @@ const FONTES_K = [
   { label: 'Sulfato de Potássio (50%)', conc: 50 },
 ] as const;
 
+function encontrarCulturaCqfs(nomeAnalise?: string): CulturaCqfs {
+  if (!nomeAnalise) return CULTURAS_CQFS[0];
+  const n = nomeAnalise.toLowerCase();
+  return (
+    CULTURAS_CQFS.find((c) => c.nome.toLowerCase() === n) ||
+    CULTURAS_CQFS.find((c) => c.nome.toLowerCase().includes(n)) ||
+    CULTURAS_CQFS.find((c) => n.includes(c.id.replace('-', ' '))) ||
+    CULTURAS_CQFS[0]
+  );
+}
+
 export function SoilInterpretationPanel({
   analise,
   interpretacao,
   carregando,
 }: SoilInterpretationPanelProps) {
+  // Controles CQFS-RS/SC (Página 79)
+  const [culturaId, setCulturaId] = useState<string>('soja');
+  const [cultivo, setCultivo] = useState<CultivoNumero>(1);
+  const [expectativa, setExpectativa] = useState<string>('3.6');
+
+  // Controles de Conversão Comercial
   const [areaHa, setAreaHa] = useState('1');
   const [modo, setModo] = useState<ModoConversao>('NPK');
   const [formulaIdx, setFormulaIdx] = useState(0);
@@ -52,6 +75,62 @@ export function SoilInterpretationPanel({
   const [fontePIdx, setFontePIdx] = useState(0);
   const [fonteKIdx, setFonteKIdx] = useState(0);
 
+  // Sincroniza a cultura selecionada quando o usuário abre uma análise
+  useEffect(() => {
+    if (!analise) return;
+    const encontrada = encontrarCulturaCqfs(analise.culturaNome);
+    setCulturaId(encontrada.id);
+    setExpectativa(String(encontrada.rendimentoPadrao));
+    setCultivo(1);
+  }, [analise]);
+
+  const culturaSelecionada = useMemo(
+    () =>
+      CULTURAS_CQFS.find((c) => c.id === culturaId) || CULTURAS_CQFS[0],
+    [culturaId]
+  );
+
+  // Agrupamento das culturas para o <optgroup>
+  const culturasPorGrupo = useMemo(() => {
+    const mapa = new Map<string, CulturaCqfs[]>();
+    for (const c of CULTURAS_CQFS) {
+      const lista = mapa.get(c.grupoLabel) ?? [];
+      lista.push(c);
+      mapa.set(c.grupoLabel, lista);
+    }
+    return Array.from(mapa.entries());
+  }, []);
+
+  const rendimentoNum = Math.max(
+    0.1,
+    Number(expectativa) || culturaSelecionada.rendimentoPadrao
+  );
+
+  // Calcula Correção + Reposição + Manutenção (CQFS-RS/SC)
+  const decomposto = useMemo(() => {
+    if (!analise || !interpretacao) return null;
+
+    // Estima CTC efetiva/pH 7,0 quando disponível na interpretação
+    const ctcEstimada = Math.max(interpretacao.ctcEfetiva || 0, 10);
+
+    return calcularAdubacaoDecomposta(
+      culturaSelecionada,
+      analise.fosforoP,
+      analise.potassioK,
+      analise.argila,
+      ctcEstimada,
+      rendimentoNum,
+      cultivo
+    );
+  }, [analise, interpretacao, culturaSelecionada, rendimentoNum, cultivo]);
+
+  // Calcário ajustado para pH alvo da cultura selecionada (ex.: 5,5 no Arroz Irrigado)
+  const calcarioExibido = useMemo(() => {
+    if (!interpretacao || !analise) return 0;
+    if (analise.phAgua >= culturaSelecionada.phAlvo) return 0;
+    return interpretacao.calcarioRecomendado;
+  }, [analise, interpretacao, culturaSelecionada]);
+
   const area = Math.max(0.01, Number(areaHa) || 1);
   const fmt = (n: number, dec = 1) =>
     n.toLocaleString('pt-BR', {
@@ -59,12 +138,13 @@ export function SoilInterpretationPanel({
       maximumFractionDigits: dec,
     });
 
+  // Conversão para fertilizantes comerciais usando os totais decompostos
   const linhasConversao = useMemo(() => {
-    if (!interpretacao) return [];
+    if (!decomposto) return [];
 
-    const reqN = interpretacao.recomendacaoN;
-    const reqP = interpretacao.recomendacaoP2O5;
-    const reqK = interpretacao.recomendacaoK2O;
+    const reqN = decomposto.totalN;
+    const reqP = decomposto.totalP2O5;
+    const reqK = decomposto.totalK2O;
 
     const fN = FONTES_N[fonteNIdx];
     const fP = FONTES_P[fontePIdx];
@@ -125,15 +205,15 @@ export function SoilInterpretationPanel({
         kgHa: kFaltante > 0 ? (kFaltante / fK.conc) * 100 : 0,
       },
     ];
-  }, [
-    interpretacao,
-    modo,
-    formulaIdx,
-    baseCalculo,
-    fonteNIdx,
-    fontePIdx,
-    fonteKIdx,
-  ]);
+  }, [decomposto, modo, formulaIdx, baseCalculo, fonteNIdx, fontePIdx, fonteKIdx]);
+
+  const handleTrocarCultura = (novoId: string) => {
+    setCulturaId(novoId);
+    const nova = CULTURAS_CQFS.find((c) => c.id === novoId);
+    if (nova) {
+      setExpectativa(String(nova.rendimentoPadrao));
+    }
+  };
 
   const selectClass =
     'w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600';
@@ -146,7 +226,7 @@ export function SoilInterpretationPanel({
     );
   }
 
-  if (!interpretacao || !analise) {
+  if (!interpretacao || !analise || !decomposto) {
     return (
       <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-3">
         <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -156,10 +236,10 @@ export function SoilInterpretationPanel({
           <h3 className="text-sm font-semibold text-slate-800">
             Aguardando cálculo ou seleção de análise
           </h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            Preencha os dados do laudo ao lado e clique em{' '}
-            <strong>Calcular Recomendação</strong>, ou clique em{' '}
-            <strong>Interpretar</strong> em qualquer análise da tabela abaixo.
+          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+            Cadastre uma análise acima ou clique em <strong>Interpretar</strong>{' '}
+            em qualquer linha da tabela para abrir a recomendação CQFS-RS/SC
+            (Mehlich-1) com correção, reposição e manutenção.
           </p>
         </div>
       </div>
@@ -168,25 +248,95 @@ export function SoilInterpretationPanel({
 
   return (
     <div className="space-y-5">
-      {/* Cabeçalho compacto de impressão */}
-      <div className="bg-white rounded-2xl border border-slate-200 px-5 py-3.5 flex items-center justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">
-            {analise.culturaNome}
-          </h3>
-          <p className="text-xs text-slate-500">
-            {[analise.produtor, analise.propriedade, analise.talhao]
-              .filter(Boolean)
-              .join(' • ') || `Análise #${analise.id}`}
-          </p>
+      {/* Cabeçalho + Parâmetros CQFS-RS/SC (Cultura, Expectativa e 1º/2º Cultivo) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">
+              Recomendação Agronômica — {culturaSelecionada.nome}
+            </h3>
+            <p className="text-xs text-slate-500">
+              {[analise.produtor, analise.propriedade, analise.talhao]
+                .filter(Boolean)
+                .join(' • ') || `Análise #${analise.id}`}{' '}
+              • CQFS-RS/SC 2016 (Mehlich-1)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer print:hidden"
+          >
+            <Printer size={14} /> Imprimir Laudo
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer print:hidden"
-        >
-          <Printer size={14} /> Imprimir Laudo
-        </button>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-slate-100">
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              Cultura (Tabela do Manual RS/SC)
+            </label>
+            <select
+              value={culturaId}
+              onChange={(e) => handleTrocarCultura(e.target.value)}
+              className={selectClass}
+            >
+              {culturasPorGrupo.map(([grupo, lista]) => (
+                <optgroup key={grupo} label={grupo}>
+                  {lista.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nome}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              Expectativa de Rendimento ({culturaSelecionada.unidadeRendimento})
+            </label>
+            <input
+              type="number"
+              min={0.1}
+              step="0.1"
+              value={expectativa}
+              onChange={(e) => setExpectativa(e.target.value)}
+              className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-semibold"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
+              Cultivo após a Análise
+            </label>
+            <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setCultivo(1)}
+                className={`py-1.5 text-xs font-semibold rounded-md transition cursor-pointer ${
+                  cultivo === 1
+                    ? 'bg-white text-emerald-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                1º Cultivo
+              </button>
+              <button
+                type="button"
+                onClick={() => setCultivo(2)}
+                className={`py-1.5 text-xs font-semibold rounded-md transition cursor-pointer ${
+                  cultivo === 2
+                    ? 'bg-white text-emerald-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                2º Cultivo
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* 1. Grade 2x2 de Recomendações (igual ao protótipo) */}
@@ -200,7 +350,7 @@ export function SoilInterpretationPanel({
               </p>
               <p className="text-[11px] text-amber-700/80 mt-0.5">
                 PRNT {interpretacao.prntUtilizado}% • pH alvo{' '}
-                {interpretacao.phReferencia}
+                {fmt(culturaSelecionada.phAlvo, 1)}
               </p>
             </div>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800">
@@ -208,7 +358,7 @@ export function SoilInterpretationPanel({
             </span>
           </div>
           <p className="text-3xl font-extrabold text-slate-900 mt-4 tabular-nums">
-            {fmt(interpretacao.calcarioRecomendado, 1)}
+            {fmt(calcarioExibido, 1)}
             <span className="text-xs font-semibold text-amber-800 ml-1.5">
               t/ha
             </span>
@@ -223,9 +373,9 @@ export function SoilInterpretationPanel({
                 2. Nitrogênio (N)
               </p>
               <p className="text-[11px] text-sky-700/80 mt-0.5">
-                {interpretacao.recomendacaoN === 0
+                {culturaSelecionada.fbn
                   ? 'Dispensado (FBN)'
-                  : 'Adubação mineral'}
+                  : `Ajustado p/ ${fmt(rendimentoNum, 1)} ${culturaSelecionada.unidadeRendimento}`}
               </p>
             </div>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800">
@@ -233,7 +383,7 @@ export function SoilInterpretationPanel({
             </span>
           </div>
           <p className="text-3xl font-extrabold text-slate-900 mt-4 tabular-nums">
-            {fmt(interpretacao.recomendacaoN, 0)}
+            {fmt(decomposto.totalN, 0)}
             <span className="text-xs font-semibold text-sky-800 ml-1.5">
               kg/ha
             </span>
@@ -248,7 +398,7 @@ export function SoilInterpretationPanel({
                 3. Fósforo (P₂O₅)
               </p>
               <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                Classe {interpretacao.classeFosforo}
+                Classe {decomposto.classeFosforo} • {cultivo}º Cultivo
               </p>
             </div>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800">
@@ -256,7 +406,7 @@ export function SoilInterpretationPanel({
             </span>
           </div>
           <p className="text-3xl font-extrabold text-slate-900 mt-4 tabular-nums">
-            {fmt(interpretacao.recomendacaoP2O5, 0)}
+            {fmt(decomposto.totalP2O5, 0)}
             <span className="text-xs font-semibold text-emerald-800 ml-1.5">
               kg/ha
             </span>
@@ -271,7 +421,7 @@ export function SoilInterpretationPanel({
                 4. Potássio (K₂O)
               </p>
               <p className="text-[11px] text-indigo-700/80 mt-0.5">
-                Classe {interpretacao.classePotassio}
+                Classe {decomposto.classePotassio} • {cultivo}º Cultivo
               </p>
             </div>
             <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-100 text-indigo-800">
@@ -279,7 +429,7 @@ export function SoilInterpretationPanel({
             </span>
           </div>
           <p className="text-3xl font-extrabold text-slate-900 mt-4 tabular-nums">
-            {fmt(interpretacao.recomendacaoK2O, 0)}
+            {fmt(decomposto.totalK2O, 0)}
             <span className="text-xs font-semibold text-indigo-800 ml-1.5">
               kg/ha
             </span>
@@ -287,11 +437,71 @@ export function SoilInterpretationPanel({
         </div>
       </div>
 
-      {/* 2. Interpretação do Solo (Conferência Técnica ROLAS) */}
+      {/* 2. Decomposição Técnica (Página 79 CQFS-RS/SC) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
-        <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-          Interpretação do Solo (Conferência Técnica ROLAS)
-        </h4>
+        <div className="flex items-center gap-2">
+          <Layers size={15} className="text-emerald-700" />
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+            Decomposição da Recomendação (Manual RS/SC — pág. 79)
+          </h4>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <th className="px-4 py-2.5">Nutriente</th>
+                <th className="px-4 py-2.5">Classe (Mehlich-1)</th>
+                <th className="px-4 py-2.5 text-right">Correção</th>
+                <th className="px-4 py-2.5 text-right">Reposição</th>
+                <th className="px-4 py-2.5 text-right">Manutenção</th>
+                <th className="px-4 py-2.5 text-right">Total (kg/ha)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              <tr>
+                <td className="px-4 py-2.5 font-semibold text-slate-900">
+                  Fósforo (P₂O₅)
+                </td>
+                <td className="px-4 py-2.5 text-slate-600">
+                  {decomposto.classeFosforo}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums">
+                  {fmt(decomposto.correcaoP, 0)}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums">
+                  {fmt(decomposto.reposicaoP, 0)}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums">
+                  {fmt(decomposto.manutencaoP, 0)}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums font-bold text-emerald-700">
+                  {fmt(decomposto.totalP2O5, 0)} kg/ha
+                </td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2.5 font-semibold text-slate-900">
+                  Potássio (K₂O)
+                </td>
+                <td className="px-4 py-2.5 text-slate-600">
+                  {decomposto.classePotassio}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums">
+                  {fmt(decomposto.correcaoK, 0)}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums">
+                  {fmt(decomposto.reposicaoK, 0)}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums">
+                  {fmt(decomposto.manutencaoK, 0)}
+                </td>
+                <td className="px-4 py-2.5 text-right tabular-nums font-bold text-indigo-700">
+                  {fmt(decomposto.totalK2O, 0)} kg/ha
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
           <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
@@ -309,21 +519,33 @@ export function SoilInterpretationPanel({
             </strong>
           </div>
           <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-            <span className="text-[10px] text-slate-500 block">Classe de P</span>
+            <span className="text-[10px] text-slate-500 block">
+              pH Alvo ({culturaSelecionada.arrozIrrigado ? 'Alagado' : 'Sequeiro'})
+            </span>
             <strong className="text-xs text-slate-900 mt-0.5 block">
-              {interpretacao.classeFosforo}
+              {fmt(culturaSelecionada.phAlvo, 1)}
             </strong>
           </div>
           <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-            <span className="text-[10px] text-slate-500 block">Classe de K</span>
+            <span className="text-[10px] text-slate-500 block">
+              Exportação / {culturaSelecionada.unidadeRendimento.replace('/ha', '')}
+            </span>
             <strong className="text-xs text-slate-900 mt-0.5 block">
-              {interpretacao.classePotassio}
+              {culturaSelecionada.exportacaoP2O5PorT} P /{' '}
+              {culturaSelecionada.exportacaoK2O5PorT} K
             </strong>
           </div>
         </div>
 
-        {interpretacao.observacoesTecnicas.length > 0 && (
+        {(culturaSelecionada.notaTecnica ||
+          interpretacao.observacoesTecnicas.length > 0) && (
           <div className="rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600 space-y-1">
+            {culturaSelecionada.notaTecnica && (
+              <p>
+                <strong>Nota técnica ({culturaSelecionada.nome}):</strong>{' '}
+                {culturaSelecionada.notaTecnica}
+              </p>
+            )}
             {interpretacao.observacoesTecnicas.map((nota, idx) => (
               <p key={idx}>{nota}</p>
             ))}
@@ -358,7 +580,6 @@ export function SoilInterpretationPanel({
           </div>
         </div>
 
-        {/* Abas de Modo */}
         <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 border border-slate-200">
           <button
             type="button"
@@ -384,7 +605,6 @@ export function SoilInterpretationPanel({
           </button>
         </div>
 
-        {/* Seletores */}
         {modo === 'NPK' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -472,7 +692,6 @@ export function SoilInterpretationPanel({
           </div>
         </div>
 
-        {/* Tabela final de aplicação */}
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
