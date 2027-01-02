@@ -5,7 +5,7 @@ import { cultureService } from '../cultures/services/cultureService';
 import type { Culture } from '../cultures/types/culture';
 import { SoilAnalysisForm } from './components/SoilAnalysisForm';
 import { SoilAnalysisTable } from './components/SoilAnalysisTable';
-import { SoilInterpretationModal } from './components/SoilInterpretationModal';
+import { SoilInterpretationPanel } from './components/SoilInterpretationPanel';
 import { useSoilAnalyses } from './hooks/useSoilAnalyses';
 import type { SoilAnalysis } from './types/soilAnalysis';
 
@@ -57,6 +57,10 @@ export function SoilAnalysesPage() {
         setAnaliseEmEdicao(null);
         limparErros();
       }
+      if (analiseInterpretada?.id === analiseParaExcluir.id) {
+        setAnaliseInterpretada(null);
+        fecharInterpretacao();
+      }
       setAnaliseParaExcluir(null);
     }
   };
@@ -64,11 +68,16 @@ export function SoilAnalysesPage() {
   const handleAbrirInterpretacao = (analise: SoilAnalysis) => {
     setAnaliseInterpretada(analise);
     gerarInterpretacao(analise.id, 80);
+    setTimeout(() => {
+      document
+        .getElementById('resultado-interpretacao')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
   };
 
   return (
     <div className="space-y-6">
-      <div className="print:hidden space-y-6">
+      <div className="print:hidden">
         <ConfirmModal
           open={analiseParaExcluir !== null}
           title="Excluir análise de solo"
@@ -81,12 +90,15 @@ export function SoilAnalysesPage() {
         />
 
         {erroGeral && (
-          <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
+          <div className="flex items-center gap-3 p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm mb-6">
             <AlertCircle size={18} className="shrink-0 text-red-600" />
             <span>{erroGeral}</span>
           </div>
         )}
+      </div>
 
+      {/* 1. Formulário em largura total */}
+      <div className="print:hidden">
         <SoilAnalysisForm
           culturasAtivas={culturasAtivas}
           analiseEmEdicao={analiseEmEdicao}
@@ -98,7 +110,19 @@ export function SoilAnalysesPage() {
             limparErros();
           }}
         />
+      </div>
 
+      {/* 2. Painel de Resultado e Conversão em largura total */}
+      <div id="resultado-interpretacao">
+        <SoilInterpretationPanel
+          analise={analiseInterpretada}
+          interpretacao={interpretacao}
+          carregando={interpretando}
+        />
+      </div>
+
+      {/* 3. Tabela paginada de análises cadastradas */}
+      <div className="print:hidden">
         <SoilAnalysisTable
           analises={analises}
           culturas={culturasAtivas}
@@ -126,17 +150,6 @@ export function SoilAnalysesPage() {
           onExcluir={setAnaliseParaExcluir}
         />
       </div>
-
-      <SoilInterpretationModal
-        analise={analiseInterpretada}
-        interpretacao={interpretacao}
-        carregando={interpretando}
-        onRecalcularPrnt={gerarInterpretacao}
-        onClose={() => {
-          setAnaliseInterpretada(null);
-          fecharInterpretacao();
-        }}
-      />
     </div>
   );
 }

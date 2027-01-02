@@ -15,7 +15,7 @@ export function App() {
       <div className="print:hidden">
         <Header activeTab={activeTab} onTabChange={setActiveTab} />
       </div>
-
+      
       <main className="max-w-6xl mx-auto px-6 py-8 print:p-0 print:max-w-none">
         <ErrorBoundary key={activeTab}>
           {activeTab === 'CULTURAS' ? <CulturesPage /> : <SoilAnalysesPage />}
